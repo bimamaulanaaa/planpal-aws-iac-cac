@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  role_name: common
+  namespace: planpal
+  author: Platform
+  description: Baseline packages + AWS CLI v2 + timezone for Platform EC2 instances.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - noble
+
+dependencies: []

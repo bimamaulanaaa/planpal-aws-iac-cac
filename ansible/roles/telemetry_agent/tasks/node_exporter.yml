@@ -1,0 +1,63 @@
+---
+- name: Ensure node_exporter group
+  ansible.builtin.group:
+    name: "{{ telemetry_agent_node_exporter_group }}"
+    system: true
+    state: present
+  become: true
+
+- name: Ensure node_exporter user
+  ansible.builtin.user:
+    name: "{{ telemetry_agent_node_exporter_user }}"
+    group: "{{ telemetry_agent_node_exporter_group }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+    state: present
+  become: true
+
+- name: Download node_exporter archive
+  ansible.builtin.get_url:
+    url: "{{ telemetry_agent_node_exporter_download_url }}"
+    dest: "/tmp/node_exporter-{{ telemetry_agent_node_exporter_version }}.tar.gz"
+    mode: "0644"
+  become: true
+  when: not ansible_check_mode
+
+- name: Extract node_exporter archive to /opt
+  ansible.builtin.unarchive:
+    src: "/tmp/node_exporter-{{ telemetry_agent_node_exporter_version }}.tar.gz"
+    dest: /opt/
+    remote_src: true
+    creates: "{{ telemetry_agent_node_exporter_versioned_dir }}/node_exporter"
+  become: true
+  when: not ansible_check_mode
+
+- name: Create node_exporter symlink to versioned dir
+  ansible.builtin.file:
+    src: "{{ telemetry_agent_node_exporter_versioned_dir }}"
+    dest: "{{ telemetry_agent_node_exporter_install_dir }}"
+    state: link
+    force: true
+  become: true
+  when: not ansible_check_mode
+
+- name: Render node_exporter systemd unit
+  ansible.builtin.template:
+    src: node_exporter.service.j2
+    dest: /etc/systemd/system/node_exporter.service
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify: restart node_exporter
+  when: not ansible_check_mode
+
+- name: Enable and start node_exporter
+  ansible.builtin.systemd:
+    name: node_exporter
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+  when: not ansible_check_mode

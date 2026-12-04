@@ -1,0 +1,11 @@
+version: 0.1
+
+projects:
+  - path: terraform/envs/global
+    name: global
+  - path: terraform/envs/staging
+    name: staging
+  - path: terraform/envs/production
+    name: production
+  - path: terraform/envs/pager8
+    name: pager8

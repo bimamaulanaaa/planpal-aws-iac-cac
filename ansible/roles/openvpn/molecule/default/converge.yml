@@ -1,0 +1,8 @@
+---
+- name: Converge - openvpn role
+  hosts: all
+  become: true
+  tasks:
+    - name: Include openvpn role
+      ansible.builtin.include_role:
+        name: openvpn

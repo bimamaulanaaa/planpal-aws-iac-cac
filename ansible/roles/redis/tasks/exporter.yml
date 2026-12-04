@@ -1,0 +1,80 @@
+---
+- name: Skip Redis exporter under molecule
+  ansible.builtin.meta: end_host
+  when: redis_molecule_test | default(false)
+
+- name: Ensure redis_exporter group
+  ansible.builtin.group:
+    name: "{{ redis_exporter_group }}"
+    system: true
+    state: present
+  become: true
+
+- name: Ensure redis_exporter user
+  ansible.builtin.user:
+    name: "{{ redis_exporter_user }}"
+    group: "{{ redis_exporter_group }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+    state: present
+  become: true
+
+- name: Ensure redis_exporter versioned dir
+  ansible.builtin.file:
+    path: "{{ redis_exporter_versioned_dir }}"
+    state: directory
+    owner: "{{ redis_exporter_user }}"
+    group: "{{ redis_exporter_group }}"
+    mode: "0755"
+  become: true
+  when: not ansible_check_mode
+
+- name: Download and extract redis_exporter archive
+  ansible.builtin.unarchive:
+    src: "{{ redis_exporter_download_url }}"
+    dest: "{{ redis_exporter_versioned_dir }}"
+    remote_src: true
+    extra_opts:
+      - "--strip-components=1"
+    creates: "{{ redis_exporter_versioned_dir }}/redis_exporter"
+  become: true
+  when: not ansible_check_mode
+
+- name: Create redis_exporter symlink to versioned dir
+  ansible.builtin.file:
+    src: "{{ redis_exporter_versioned_dir }}"
+    dest: "{{ redis_exporter_install_dir }}"
+    state: link
+    force: true
+  become: true
+  when: not ansible_check_mode
+
+- name: Ensure redis_exporter binary is executable
+  ansible.builtin.file:
+    path: "{{ redis_exporter_bin }}"
+    owner: "{{ redis_exporter_user }}"
+    group: "{{ redis_exporter_group }}"
+    mode: "0755"
+  become: true
+  when: not ansible_check_mode
+
+- name: Render redis_exporter systemd unit
+  ansible.builtin.template:
+    src: redis-exporter.service.j2
+    dest: /etc/systemd/system/redis_exporter.service
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify: restart redis_exporter
+  when: not ansible_check_mode
+
+- name: Enable and start redis_exporter
+  ansible.builtin.systemd:
+    name: redis_exporter
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+  when: not ansible_check_mode

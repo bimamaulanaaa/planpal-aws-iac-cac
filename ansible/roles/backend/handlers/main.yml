@@ -1,0 +1,18 @@
+---
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: not ansible_check_mode
+
+- name: Restart planpal-server
+  ansible.builtin.systemd:
+    name: "{{ backend_server_unit }}"
+    state: restarted
+  when: not ansible_check_mode
+
+- name: Restart planpal workers
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: restarted
+  loop: "{{ backend_workers }}"
+  when: not ansible_check_mode

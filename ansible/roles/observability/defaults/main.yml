@@ -1,0 +1,214 @@
+---
+observability_aws_region: ap-southeast-3
+
+observability_victoriametrics_version: "1.147.0"
+observability_victoriametrics_release_base: "https://github.com/VictoriaMetrics/VictoriaMetrics/releases/download/v{{ observability_victoriametrics_version }}"
+observability_victoriametrics_archive: "victoria-metrics-linux-amd64-v{{ observability_victoriametrics_version }}.tar.gz"
+observability_victoriametrics_download_url: "{{ observability_victoriametrics_release_base }}/{{ observability_victoriametrics_archive }}"
+observability_victoriametrics_user: victoriametrics
+observability_victoriametrics_group: victoriametrics
+observability_victoriametrics_install_dir: /opt/victoriametrics
+observability_victoriametrics_versioned_dir: "/opt/victoriametrics-v{{ observability_victoriametrics_version }}"
+observability_victoriametrics_bin: "{{ observability_victoriametrics_install_dir }}/victoria-metrics-prod"
+observability_data_dir: /var/lib/observability
+observability_data_device: ""
+observability_data_fstype: ext4
+observability_manage_data_volume: true
+observability_victoriametrics_data_dir: "{{ observability_data_dir }}/victoriametrics"
+observability_victoriametrics_listen_address: 127.0.0.1
+observability_victoriametrics_port: 8428
+observability_victoriametrics_retention: 15d
+observability_victoriametrics_url: "http://{{ observability_victoriametrics_listen_address }}:{{ observability_victoriametrics_port }}"
+
+observability_loki_version: "3.1.1"
+observability_loki_download_url: "https://github.com/grafana/loki/releases/download/v{{ observability_loki_version }}/loki-linux-amd64.zip"
+observability_loki_user: loki
+observability_loki_group: loki
+observability_loki_install_dir: /opt/loki
+observability_loki_versioned_dir: "/opt/loki-{{ observability_loki_version }}"
+observability_loki_bin: "{{ observability_loki_install_dir }}/loki-linux-amd64"
+observability_loki_config_dir: /etc/loki
+observability_loki_config_file: /etc/loki/loki.yml
+observability_loki_data_dir: "{{ observability_data_dir }}/loki"
+observability_loki_http_address: 127.0.0.1
+observability_loki_port: 3100
+observability_loki_retention: 360h
+
+observability_tempo_version: "2.6.1"
+observability_tempo_download_url: "https://github.com/grafana/tempo/releases/download/v{{ observability_tempo_version }}/tempo_{{ observability_tempo_version }}_linux_amd64.tar.gz"
+observability_tempo_user: tempo
+observability_tempo_group: tempo
+observability_tempo_install_dir: /opt/tempo
+observability_tempo_versioned_dir: "/opt/tempo-{{ observability_tempo_version }}"
+observability_tempo_bin: "{{ observability_tempo_install_dir }}/tempo"
+observability_tempo_config_dir: /etc/tempo
+observability_tempo_config_file: /etc/tempo/tempo.yml
+observability_tempo_data_dir: "{{ observability_data_dir }}/tempo"
+observability_tempo_http_listen_address: 127.0.0.1
+observability_tempo_http_port: 3200
+observability_tempo_grpc_port: 9096
+observability_tempo_otlp_grpc_address: 0.0.0.0
+observability_tempo_otlp_grpc_port: 4317
+observability_tempo_otlp_http_address: 0.0.0.0
+observability_tempo_otlp_http_port: 4318
+observability_tempo_retention: 168h
+
+observability_grafana_version: "11.2.2"
+observability_grafana_download_url: "https://dl.grafana.com/oss/release/grafana-{{ observability_grafana_version }}.linux-amd64.tar.gz"
+observability_grafana_user: grafana
+observability_grafana_group: grafana
+observability_grafana_install_dir: /opt/grafana
+observability_grafana_versioned_dir: "/opt/grafana-v{{ observability_grafana_version }}"
+observability_grafana_bin: "{{ observability_grafana_install_dir }}/bin/grafana-server"
+observability_grafana_config_dir: /etc/grafana
+observability_grafana_config_file: /etc/grafana/grafana.ini
+observability_grafana_env_file: /etc/grafana/grafana.env
+observability_grafana_log_dir: /var/log/grafana
+observability_grafana_data_dir: "{{ observability_data_dir }}/grafana"
+observability_grafana_provisioning_dir: /etc/grafana/provisioning
+observability_grafana_datasources_dir: /etc/grafana/provisioning/datasources
+observability_grafana_dashboards_provider_dir: /etc/grafana/provisioning/dashboards
+observability_grafana_alerting_dir: /etc/grafana/provisioning/alerting
+observability_grafana_dashboards_dir: "{{ observability_grafana_data_dir }}/dashboards"
+observability_grafana_http_address: 127.0.0.1
+observability_grafana_port: 3000
+observability_grafana_admin_user: admin
+
+observability_nginx_server_name: observability.private.example.com
+observability_grafana_root_url: "https://{{ observability_nginx_server_name }}/"
+observability_ssl_dir: /etc/nginx/ssl
+observability_ssl_cert: "{{ observability_ssl_dir }}/observability.crt"
+observability_ssl_key: "{{ observability_ssl_dir }}/observability.key"
+observability_mtls_dir: /etc/observability/mtls
+observability_mtls_ca_cert: "{{ observability_mtls_dir }}/ca.crt"
+observability_mtls_server_cert: "{{ observability_mtls_dir }}/server.crt"
+observability_mtls_server_key: "{{ observability_mtls_dir }}/server.key"
+observability_write_port: 8443
+
+observability_grafana_admin_secret_name: planpal-grafana-admin-credentials
+observability_pager8_secret_name: planpal-observability-pager8-ingest
+observability_mtls_secret_name: planpal-observability-mtls
+observability_pager8_url: "https://planpal.example.com/v1/ingest/grafana"
+
+observability_alert_rules:
+  - uid: backend-error-rate
+    title: Backend HTTP error rate above 5 percent
+    service: planpal-backend
+    severity: critical
+    expr: "sum(rate(http_errors_total{role=\"backend\"}[5m])) / clamp_min(sum(rate(http_requests_total{role=\"backend\"}[5m])), 1) * 100"
+    evaluator: gt
+    threshold: 5
+    for_duration: 5m
+    summary: "Backend error rate is above 5 percent"
+    description: "planpal-server is returning 5xx responses above the 5 percent budget for 5 minutes."
+    runbook_url: "https://runbooks.private.example.com/backend/error-rate"
+  - uid: backend-latency-p99
+    title: Backend p99 latency above 1 second
+    service: planpal-backend
+    severity: warning
+    expr: "histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket{role=\"backend\"}[5m])) by (le))"
+    evaluator: gt
+    threshold: 1
+    for_duration: 10m
+    summary: "Backend p99 request latency is above 1 second"
+    description: "planpal-server p99 request latency has exceeded 1 second for 10 minutes."
+    runbook_url: "https://runbooks.private.example.com/backend/latency"
+  - uid: backend-db-pool
+    title: Backend database pool above 90 percent
+    service: planpal-backend
+    severity: warning
+    expr: "db_pool_connections_active{role=\"backend\"} / clamp_min(db_pool_connections_max{role=\"backend\"}, 1) * 100"
+    evaluator: gt
+    threshold: 90
+    for_duration: 5m
+    summary: "Backend database connection pool is above 90 percent"
+    description: "planpal-server is using more than 90 percent of its database connection pool for 5 minutes."
+    runbook_url: "https://runbooks.private.example.com/backend/db-pool"
+  - uid: backend-worker-errors
+    title: Backend worker error rate above zero
+    service: planpal-backend
+    severity: critical
+    expr: "sum(rate(worker_jobs_processed_total{role=\"backend\",status=\"error\"}[5m]))"
+    evaluator: gt
+    threshold: 0
+    for_duration: 5m
+    summary: "A PlanPal worker is failing jobs"
+    description: "One of the PlanPal workers is reporting failed jobs for 5 minutes."
+    runbook_url: "https://runbooks.private.example.com/backend/worker-errors"
+  - uid: host-node-down
+    title: Host node exporter down
+    service: platform
+    severity: critical
+    expr: "up{job=\"node\"}"
+    evaluator: lt
+    threshold: 1
+    for_duration: 5m
+    summary: "A host is not reporting node metrics"
+    description: "Alloy cannot scrape node_exporter on a host for 5 minutes."
+    runbook_url: "https://runbooks.private.example.com/host/node-down"
+  - uid: host-disk-warning
+    title: Host root disk below 20 percent free
+    service: platform
+    severity: warning
+    expr: "node_filesystem_avail_bytes{job=\"node\",mountpoint=\"/\"} / clamp_min(node_filesystem_size_bytes{job=\"node\",mountpoint=\"/\"}, 1) * 100"
+    evaluator: lt
+    threshold: 20
+    for_duration: 15m
+    summary: "A host has less than 20 percent free disk"
+    description: "Root filesystem free space is below 20 percent for 15 minutes. Early tripwire before the critical 10 percent alert; investigate growth (docker images, jenkins workspaces, named cache volumes) now."
+    runbook_url: "https://runbooks.private.example.com/host/disk-warning"
+  - uid: host-disk-low
+    title: Host root disk below 10 percent free
+    service: platform
+    severity: critical
+    expr: "node_filesystem_avail_bytes{job=\"node\",mountpoint=\"/\"} / clamp_min(node_filesystem_size_bytes{job=\"node\",mountpoint=\"/\"}, 1) * 100"
+    evaluator: lt
+    threshold: 10
+    for_duration: 10m
+    summary: "A host has less than 10 percent free disk"
+    description: "Root filesystem free space is below 10 percent for 10 minutes."
+    runbook_url: "https://runbooks.private.example.com/host/disk-low"
+  - uid: host-cpu-high
+    title: Host CPU above 90 percent
+    service: platform
+    severity: warning
+    expr: "100 - (avg by (instance) (rate(node_cpu_seconds_total{job=\"node\",mode=\"idle\"}[5m])) * 100)"
+    evaluator: gt
+    threshold: 90
+    for_duration: 10m
+    summary: "A host CPU is above 90 percent"
+    description: "Host CPU utilisation has stayed above 90 percent for 10 minutes."
+    runbook_url: "https://runbooks.private.example.com/host/cpu-high"
+  - uid: host-mem-low
+    title: Host available memory below 10 percent
+    service: platform
+    severity: warning
+    expr: "node_memory_MemAvailable_bytes{job=\"node\"} / clamp_min(node_memory_MemTotal_bytes{job=\"node\"}, 1) * 100"
+    evaluator: lt
+    threshold: 10
+    for_duration: 10m
+    summary: "A host has less than 10 percent available memory"
+    description: "Host available memory is below 10 percent for 10 minutes."
+    runbook_url: "https://runbooks.private.example.com/host/mem-low"
+  - uid: nats-down
+    title: NATS scrape target down
+    service: nats
+    severity: critical
+    expr: "up{job=\"nats\"}"
+    evaluator: lt
+    threshold: 1
+    for_duration: 5m
+    summary: "NATS is not reporting metrics"
+    description: "Alloy cannot scrape the NATS exporter for 5 minutes."
+    runbook_url: "https://runbooks.private.example.com/nats/down"
+  - uid: redis-down
+    title: Redis reports down
+    service: redis
+    severity: critical
+    expr: "redis_up{job=\"redis\"}"
+    evaluator: lt
+    threshold: 1
+    for_duration: 5m
+    summary: "Redis is reporting down"
+    description: "The Redis exporter reports redis_up=0 for 5 minutes."
+    runbook_url: "https://runbooks.private.example.com/redis/down"

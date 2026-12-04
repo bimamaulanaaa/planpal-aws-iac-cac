@@ -1,0 +1,9 @@
+---
+# Applied to nats-a + nats-b only (see the nats_cluster group filter in
+# aws_ec2.yml). Legacy `-nats` host stays out of this group and thus keeps
+# nats_peers = [] (single-node config, unchanged).
+nats_cluster_name: "planpal-prd"
+
+nats_peers:
+  - nats-a.planpal-prd.planpal.private.example.com
+  - nats-b.planpal-prd.planpal.private.example.com

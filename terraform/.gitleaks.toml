@@ -1,0 +1,17 @@
+title = "PlanPal gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "PlanPal secret-config placeholder fields"
+regexTarget = "line"
+regexes = [
+  '''(?i)(jwt_secret|google_client_id|google_client_secret|smtp_username|smtp_password|fcm_service_account_json|slack_signing_secret|slack_bot_token|firebase_[a-z_]+)\s*=\s*"(PLACEHOLDER|REPLACE_VIA_CONSOLE)''',
+]
+
+[[allowlists]]
+description = "Module unit-test fixtures use dummy secret values, not real credentials"
+paths = [
+  '''terraform/modules/[^/]+/tests/.*\.tftest\.hcl''',
+]

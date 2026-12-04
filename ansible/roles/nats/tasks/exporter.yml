@@ -1,0 +1,80 @@
+---
+- name: Skip NATS exporter under molecule
+  ansible.builtin.meta: end_host
+  when: nats_molecule_test | default(false)
+
+- name: Ensure nats_exporter group
+  ansible.builtin.group:
+    name: "{{ nats_exporter_group }}"
+    system: true
+    state: present
+  become: true
+
+- name: Ensure nats_exporter user
+  ansible.builtin.user:
+    name: "{{ nats_exporter_user }}"
+    group: "{{ nats_exporter_group }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+    state: present
+  become: true
+
+- name: Ensure nats_exporter versioned dir
+  ansible.builtin.file:
+    path: "{{ nats_exporter_versioned_dir }}"
+    state: directory
+    owner: "{{ nats_exporter_user }}"
+    group: "{{ nats_exporter_group }}"
+    mode: "0755"
+  become: true
+  when: not ansible_check_mode
+
+- name: Install nats_exporter (best-effort metrics; never blocks the deploy)
+  when: not ansible_check_mode
+  block:
+    - name: Download and extract nats_exporter archive
+      ansible.builtin.unarchive:
+        src: "{{ nats_exporter_download_url }}"
+        dest: "{{ nats_exporter_versioned_dir }}"
+        remote_src: true
+        creates: "{{ nats_exporter_versioned_dir }}/prometheus-nats-exporter"
+      become: true
+
+    - name: Create nats_exporter symlink to versioned dir
+      ansible.builtin.file:
+        src: "{{ nats_exporter_versioned_dir }}"
+        dest: "{{ nats_exporter_install_dir }}"
+        state: link
+        force: true
+      become: true
+
+    - name: Ensure nats_exporter binary is executable
+      ansible.builtin.file:
+        path: "{{ nats_exporter_bin }}"
+        owner: "{{ nats_exporter_user }}"
+        group: "{{ nats_exporter_group }}"
+        mode: "0755"
+      become: true
+
+    - name: Render nats_exporter systemd unit
+      ansible.builtin.template:
+        src: nats-exporter.service.j2
+        dest: /etc/systemd/system/nats_exporter.service
+        owner: root
+        group: root
+        mode: "0644"
+      become: true
+      notify: restart nats_exporter
+
+    - name: Enable and start nats_exporter
+      ansible.builtin.systemd:
+        name: nats_exporter
+        enabled: true
+        state: started
+        daemon_reload: true
+      become: true
+  rescue:
+    - name: Warn that nats_exporter setup failed but continue
+      ansible.builtin.debug:
+        msg: "nats_exporter setup failed; continuing without NATS metrics. Investigate separately."

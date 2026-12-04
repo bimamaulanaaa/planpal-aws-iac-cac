@@ -1,0 +1,20 @@
+---
+- name: Import install tasks
+  ansible.builtin.import_tasks: install.yml
+  tags: [nats, install]
+
+- name: Import storage tasks
+  ansible.builtin.import_tasks: storage.yml
+  tags: [nats, storage]
+
+- name: Import config tasks
+  ansible.builtin.import_tasks: config.yml
+  tags: [nats, config]
+
+- name: Import service tasks
+  ansible.builtin.import_tasks: service.yml
+  tags: [nats, service]
+
+- name: Import exporter tasks
+  ansible.builtin.import_tasks: exporter.yml
+  tags: [nats, exporter]

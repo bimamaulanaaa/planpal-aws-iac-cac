@@ -1,0 +1,15 @@
+---
+galaxy_info:
+  role_name: telemetry_agent
+  namespace: planpal
+  author: Platform
+  description: Install node_exporter + Grafana Alloy on every host to ship metrics and journald logs.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - noble
+
+dependencies:
+  - role: common

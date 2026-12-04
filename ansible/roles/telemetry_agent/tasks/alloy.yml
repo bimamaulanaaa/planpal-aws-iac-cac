@@ -1,0 +1,156 @@
+---
+- name: Ensure alloy group
+  ansible.builtin.group:
+    name: "{{ telemetry_agent_alloy_group }}"
+    system: true
+    state: present
+  become: true
+
+- name: Ensure alloy user in systemd-journal group
+  ansible.builtin.user:
+    name: "{{ telemetry_agent_alloy_user }}"
+    group: "{{ telemetry_agent_alloy_group }}"
+    groups: systemd-journal
+    append: true
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ telemetry_agent_alloy_data_dir }}"
+    create_home: false
+    state: present
+  become: true
+
+- name: Ensure alloy versioned dir
+  ansible.builtin.file:
+    path: "{{ telemetry_agent_alloy_versioned_dir }}"
+    state: directory
+    owner: "{{ telemetry_agent_alloy_user }}"
+    group: "{{ telemetry_agent_alloy_group }}"
+    mode: "0755"
+  become: true
+  when: not ansible_check_mode
+
+- name: Ensure unzip is installed (needed to extract alloy .zip archive)
+  ansible.builtin.package:
+    name: unzip
+    state: present
+  become: true
+  when: not ansible_check_mode
+
+- name: Download and extract alloy archive
+  ansible.builtin.unarchive:
+    src: "{{ telemetry_agent_alloy_download_url }}"
+    dest: "{{ telemetry_agent_alloy_versioned_dir }}"
+    remote_src: true
+    creates: "{{ telemetry_agent_alloy_versioned_dir }}/alloy-linux-amd64"
+  become: true
+  when: not ansible_check_mode
+
+- name: Create alloy symlink to versioned dir
+  ansible.builtin.file:
+    src: "{{ telemetry_agent_alloy_versioned_dir }}"
+    dest: "{{ telemetry_agent_alloy_install_dir }}"
+    state: link
+    force: true
+  become: true
+  when: not ansible_check_mode
+
+- name: Ensure alloy binary is executable
+  ansible.builtin.file:
+    path: "{{ telemetry_agent_alloy_bin }}"
+    owner: "{{ telemetry_agent_alloy_user }}"
+    group: "{{ telemetry_agent_alloy_group }}"
+    mode: "0755"
+  become: true
+  when: not ansible_check_mode
+
+- name: Ensure alloy config dir
+  ansible.builtin.file:
+    path: "{{ telemetry_agent_alloy_config_dir }}"
+    state: directory
+    owner: "{{ telemetry_agent_alloy_user }}"
+    group: "{{ telemetry_agent_alloy_group }}"
+    mode: "0755"
+  become: true
+  when: not ansible_check_mode
+
+- name: Ensure alloy data dir
+  ansible.builtin.file:
+    path: "{{ telemetry_agent_alloy_data_dir }}"
+    state: directory
+    owner: "{{ telemetry_agent_alloy_user }}"
+    group: "{{ telemetry_agent_alloy_group }}"
+    mode: "0755"
+  become: true
+  when: not ansible_check_mode
+
+- name: Ensure alloy mTLS dir
+  ansible.builtin.file:
+    path: "{{ telemetry_agent_mtls_dir }}"
+    state: directory
+    owner: "{{ telemetry_agent_alloy_user }}"
+    group: "{{ telemetry_agent_alloy_group }}"
+    mode: "0750"
+  become: true
+  when: not ansible_check_mode
+
+- name: Fetch observability mTLS bundle from Secrets Manager
+  ansible.builtin.set_fact:
+    telemetry_agent_mtls_bundle: "{{ lookup('amazon.aws.aws_secret', telemetry_agent_mtls_secret_name, region=ansible_aws_ssm_region | default('ap-southeast-3')) | from_json }}"
+  delegate_to: localhost
+  become: false
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Write telemetry agent mTLS files
+  ansible.builtin.copy:
+    content: "{{ item.content }}"
+    dest: "{{ item.dest }}"
+    owner: "{{ telemetry_agent_alloy_user }}"
+    group: "{{ telemetry_agent_alloy_group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - content: "{{ telemetry_agent_mtls_bundle.ca_cert }}"
+      dest: "{{ telemetry_agent_mtls_ca_cert }}"
+      mode: "0644"
+    - content: "{{ telemetry_agent_mtls_bundle.client_cert }}"
+      dest: "{{ telemetry_agent_mtls_client_cert }}"
+      mode: "0640"
+    - content: "{{ telemetry_agent_mtls_bundle.client_key }}"
+      dest: "{{ telemetry_agent_mtls_client_key }}"
+      mode: "0600"
+  become: true
+  no_log: true
+  notify: restart alloy
+  when: not ansible_check_mode
+
+- name: Render alloy config
+  ansible.builtin.template:
+    src: config.alloy.j2
+    dest: "{{ telemetry_agent_alloy_config_file }}"
+    owner: "{{ telemetry_agent_alloy_user }}"
+    group: "{{ telemetry_agent_alloy_group }}"
+    mode: "0644"
+    validate: "{{ telemetry_agent_alloy_bin }} fmt %s"
+  become: true
+  notify: restart alloy
+  when: not ansible_check_mode
+
+- name: Render alloy systemd unit
+  ansible.builtin.template:
+    src: alloy.service.j2
+    dest: /etc/systemd/system/alloy.service
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify: restart alloy
+  when: not ansible_check_mode
+
+- name: Enable and start alloy
+  ansible.builtin.systemd:
+    name: alloy
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+  when: not ansible_check_mode

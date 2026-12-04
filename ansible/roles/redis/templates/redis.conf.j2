@@ -1,0 +1,20 @@
+bind {{ redis_bind }}
+port {{ redis_port }}
+protected-mode {{ redis_protected_mode }}
+supervised {{ redis_supervised }}
+daemonize no
+dir {{ redis_data_dir }}
+dbfilename dump.rdb
+appendonly {{ redis_appendonly }}
+appendfsync {{ redis_appendfsync }}
+databases {{ redis_databases }}
+maxmemory {{ redis_maxmemory }}
+maxmemory-policy {{ redis_maxmemory_policy }}
+tcp-keepalive {{ redis_tcp_keepalive }}
+timeout {{ redis_timeout }}
+loglevel {{ redis_loglevel }}
+logfile ""
+pidfile /run/redis/redis-server.pid
+{% for rule in redis_save_rules %}
+save {{ rule }}
+{% endfor %}

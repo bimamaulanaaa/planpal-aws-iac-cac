@@ -1,0 +1,37 @@
+---
+- name: Prepare (simulate Packer AMI baseline)
+  hosts: all
+  gather_facts: true
+  become: true
+  tasks:
+    - name: Ensure planpalweb group
+      ansible.builtin.group:
+        name: planpalweb
+        system: true
+
+    - name: Ensure planpalweb user
+      ansible.builtin.user:
+        name: planpalweb
+        group: planpalweb
+        home: /opt/planpal-web
+        shell: /usr/sbin/nologin
+        system: true
+        create_home: false
+
+    - name: Ensure /opt/planpal-web + releases dir
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: planpalweb
+        group: planpalweb
+        mode: "0755"
+      loop:
+        - /opt/planpal-web
+        - /opt/planpal-web/releases
+
+    - name: Install Node.js (simulate AMI package baseline)
+      ansible.builtin.apt:
+        name: nodejs
+        state: present
+        update_cache: true
+        cache_valid_time: 3600

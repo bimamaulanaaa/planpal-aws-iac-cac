@@ -1,0 +1,33 @@
+---
+
+profile: min
+
+exclude_paths:
+  - .venv/
+  - .ansible_facts/
+  - .git/
+  - client-configs/
+  - collections/
+
+skip_list:
+  - role-name
+  - fqcn
+  - fqcn[action-core]
+  - fqcn[action]
+  - name[casing]
+  - yaml[line-length]
+  - yaml[truthy]
+  - yaml[document-start]
+  - no-changed-when
+  - risky-file-permissions
+  - no-handler
+  - package-latest
+  - command-instead-of-shell
+  - jinja[spacing]
+
+warn_list:
+  - experimental
+  - yaml
+  - name
+
+use_default_rules: true

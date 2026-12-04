@@ -1,0 +1,35 @@
+client
+dev {{ openvpn_dev }}
+proto {{ openvpn_proto }}
+remote {{ openvpn_server_public_ip }} {{ openvpn_port }}
+resolv-retry infinite
+nobind
+persist-key
+persist-tun
+remote-cert-tls server
+cipher {{ openvpn_cipher }}
+auth {{ openvpn_auth }}
+key-direction 1
+verb 3
+
+tun-mtu 1400
+mssfix 1360
+sndbuf 393216
+rcvbuf 393216
+fast-io
+
+<ca>
+{{ ca_b64 | b64decode }}
+</ca>
+
+<cert>
+{{ client_cert_b64 | b64decode }}
+</cert>
+
+<key>
+{{ client_key_b64 | b64decode }}
+</key>
+
+<tls-auth>
+{{ ta_b64 | b64decode }}
+</tls-auth>

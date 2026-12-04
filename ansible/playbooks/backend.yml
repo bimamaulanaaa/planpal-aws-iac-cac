@@ -1,0 +1,8 @@
+---
+- name: Deploy Backend
+  hosts: role_backend
+  become: true
+  gather_facts: true
+  serial: 1
+  roles:
+    - backend

@@ -1,0 +1,11 @@
+---
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: not ansible_check_mode
+
+- name: Restart pager8-server
+  ansible.builtin.systemd:
+    name: "{{ pager8_backend_server_unit }}"
+    state: restarted
+  when: not ansible_check_mode

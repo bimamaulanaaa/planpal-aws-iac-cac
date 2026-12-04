@@ -1,0 +1,51 @@
+---
+telemetry_agent_node_exporter_version: "1.8.2"
+telemetry_agent_node_exporter_release_base: "https://github.com/prometheus/node_exporter/releases/download/v{{ telemetry_agent_node_exporter_version }}"
+telemetry_agent_node_exporter_archive: "node_exporter-{{ telemetry_agent_node_exporter_version }}.linux-amd64.tar.gz"
+telemetry_agent_node_exporter_download_url: "{{ telemetry_agent_node_exporter_release_base }}/{{ telemetry_agent_node_exporter_archive }}"
+telemetry_agent_node_exporter_user: node_exporter
+telemetry_agent_node_exporter_group: node_exporter
+telemetry_agent_node_exporter_install_dir: /opt/node_exporter
+telemetry_agent_node_exporter_versioned_dir: "/opt/node_exporter-{{ telemetry_agent_node_exporter_version }}.linux-amd64"
+telemetry_agent_node_exporter_bin: "{{ telemetry_agent_node_exporter_install_dir }}/node_exporter"
+telemetry_agent_node_exporter_listen_address: 0.0.0.0
+telemetry_agent_node_exporter_port: 9100
+
+telemetry_agent_alloy_version: "1.4.2"
+telemetry_agent_alloy_download_url: "https://github.com/grafana/alloy/releases/download/v{{ telemetry_agent_alloy_version }}/alloy-linux-amd64.zip"
+telemetry_agent_alloy_user: alloy
+telemetry_agent_alloy_group: alloy
+telemetry_agent_alloy_install_dir: /opt/alloy
+telemetry_agent_alloy_versioned_dir: "/opt/alloy-{{ telemetry_agent_alloy_version }}"
+telemetry_agent_alloy_bin: "{{ telemetry_agent_alloy_install_dir }}/alloy-linux-amd64"
+telemetry_agent_alloy_config_dir: /etc/alloy
+telemetry_agent_alloy_config_file: /etc/alloy/config.alloy
+telemetry_agent_alloy_data_dir: /var/lib/alloy
+
+telemetry_agent_mtls_secret_name: planpal-observability-mtls
+telemetry_agent_mtls_dir: /etc/alloy/mtls
+telemetry_agent_mtls_ca_cert: "{{ telemetry_agent_mtls_dir }}/ca.crt"
+telemetry_agent_mtls_client_cert: "{{ telemetry_agent_mtls_dir }}/client.crt"
+telemetry_agent_mtls_client_key: "{{ telemetry_agent_mtls_dir }}/client.key"
+telemetry_agent_write_host: observability.private.example.com
+telemetry_agent_write_base_url: "https://{{ telemetry_agent_write_host }}:8443"
+telemetry_agent_remote_write_url: "{{ telemetry_agent_write_base_url }}/metrics/api/v1/write"
+telemetry_agent_loki_push_url: "{{ telemetry_agent_write_base_url }}/loki/loki/api/v1/push"
+telemetry_agent_backend_metrics_ports:
+  - name: backend
+    port: 9090
+  - name: backend-schedule
+    port: 9091
+  - name: backend-notification
+    port: 9092
+  - name: backend-ai
+    port: 9093
+telemetry_agent_redis_exporter_port: 9121
+telemetry_agent_nats_exporter_port: 7777
+
+telemetry_agent_env: "{{ (tags | default({})).Env | default('unknown') }}"
+telemetry_agent_role: "{{ (tags | default({})).AnsibleRole | default('unknown') }}"
+# Use the EC2 Name tag as the metrics/logs `host` label (falls back to
+# inventory_hostname = instance-id when the Name tag is absent). Keeps ansible
+# targeting on instance-id while making dashboards human-readable.
+telemetry_agent_host: "{{ (tags | default({})).Name | default(inventory_hostname) }}"

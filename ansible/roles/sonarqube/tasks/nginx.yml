@@ -1,0 +1,78 @@
+---
+- name: Install nginx + openssl
+  ansible.builtin.apt:
+    name:
+      - nginx
+      - openssl
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  become: true
+
+- name: Ensure nginx SSL dir
+  ansible.builtin.file:
+    path: "{{ sonarqube_ssl_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  become: true
+
+- name: Generate self-signed TLS cert + key for SonarQube
+  ansible.builtin.command: >
+    openssl req -x509 -nodes -days 365 -newkey rsa:2048
+    -keyout {{ sonarqube_ssl_key }}
+    -out {{ sonarqube_ssl_cert }}
+    -subj "/CN={{ sonarqube_nginx_server_name }}"
+  args:
+    creates: "{{ sonarqube_ssl_cert }}"
+  become: true
+
+- name: Secure private key permissions
+  ansible.builtin.file:
+    path: "{{ sonarqube_ssl_key }}"
+    owner: root
+    group: root
+    mode: "0600"
+  become: true
+
+- name: Secure certificate permissions
+  ansible.builtin.file:
+    path: "{{ sonarqube_ssl_cert }}"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+
+- name: Render nginx site config for SonarQube
+  ansible.builtin.template:
+    src: nginx-sonarqube.conf.j2
+    dest: /etc/nginx/sites-available/sonarqube
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify: reload nginx
+
+- name: Enable sonarqube site symlink
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/sonarqube
+    dest: /etc/nginx/sites-enabled/sonarqube
+    state: link
+    force: true
+  become: true
+  notify: reload nginx
+
+- name: Remove default nginx site if enabled
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  become: true
+  notify: reload nginx
+
+- name: Enable + start nginx
+  ansible.builtin.systemd:
+    name: nginx
+    enabled: true
+    state: started
+  become: true

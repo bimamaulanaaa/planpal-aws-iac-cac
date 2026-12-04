@@ -1,0 +1,8 @@
+---
+- name: Deploy Web
+  hosts: role_web
+  become: true
+  gather_facts: true
+  serial: 1
+  roles:
+    - web

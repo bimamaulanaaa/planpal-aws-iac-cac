@@ -1,0 +1,11 @@
+---
+observability_pager8_url: "https://planpal.example.com/v1/ingest/grafana"
+observability_nginx_server_name: observability.private.example.com
+
+observability_grafana_admin_secret_name: planpal-grafana-admin-credentials
+observability_pager8_secret_name: planpal-observability-pager8-ingest
+observability_mtls_secret_name: planpal-observability-mtls
+
+observability_victoriametrics_retention: 30d
+observability_loki_retention: 720h
+observability_tempo_retention: 168h

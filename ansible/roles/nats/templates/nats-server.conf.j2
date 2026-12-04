@@ -1,0 +1,23 @@
+server_name: "{{ nats_server_name }}"
+listen: "{{ nats_host }}:{{ nats_port }}"
+http: "{{ nats_monitor_host }}:{{ nats_monitor_port }}"
+
+{% if nats_jetstream_enabled %}
+jetstream {
+  store_dir: "{{ nats_store_dir }}"
+  max_mem_store: {{ nats_jetstream_max_mem_store }}
+  max_file_store: {{ nats_jetstream_max_file_store }}
+}
+{% endif %}
+
+{% if nats_peers | length > 0 %}
+cluster {
+  name: "{{ nats_cluster_name }}"
+  listen: 0.0.0.0:{{ nats_cluster_port }}
+  routes: [
+{% for peer in nats_peers %}
+    "nats-route://{{ peer }}:{{ nats_cluster_port }}"{{ "," if not loop.last }}
+{% endfor %}
+  ]
+}
+{% endif %}

@@ -1,0 +1,52 @@
+---
+- name: Ensure apt keyrings dir
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Add NodeSource signing key
+  ansible.builtin.get_url:
+    url: https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key
+    dest: /etc/apt/keyrings/nodesource.asc
+    mode: "0644"
+
+- name: Add NodeSource APT repository
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/nodesource.list
+    mode: "0644"
+    content: |
+      deb [signed-by=/etc/apt/keyrings/nodesource.asc] https://deb.nodesource.com/node_{{ web_node_major }}.x nodistro main
+
+- name: Install Node.js
+  ansible.builtin.apt:
+    name: nodejs
+    state: present
+    update_cache: true
+
+- name: Ensure planpalweb group
+  ansible.builtin.group:
+    name: "{{ web_group }}"
+    system: true
+    state: present
+
+- name: Ensure planpalweb user
+  ansible.builtin.user:
+    name: "{{ web_user }}"
+    group: "{{ web_group }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ web_install_dir }}"
+    create_home: false
+    state: present
+
+- name: Ensure install tree
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ web_user }}"
+    group: "{{ web_group }}"
+    mode: "0755"
+  loop:
+    - "{{ web_install_dir }}"
+    - "{{ web_install_dir }}/releases"

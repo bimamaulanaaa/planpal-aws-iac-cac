@@ -1,0 +1,91 @@
+---
+- name: Ensure sonarqube service user
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: create_service_user.yml
+  vars:
+    svc_name: SonarQube
+    svc_user: "{{ sonarqube_user }}"
+    svc_group: "{{ sonarqube_group }}"
+    svc_home: "{{ sonarqube_install_dir }}"
+
+- name: Check if SonarQube already installed
+  ansible.builtin.stat:
+    path: "{{ sonarqube_extracted_dir }}/bin"
+  register: sonarqube_installed
+  become: true
+
+- name: Download SonarQube archive
+  ansible.builtin.get_url:
+    url: "{{ sonarqube_download_url }}"
+    dest: "/tmp/sonarqube-{{ sonarqube_version }}.zip"
+    mode: "0644"
+  become: true
+  when: not sonarqube_installed.stat.exists
+
+- name: Extract SonarQube archive to /opt
+  ansible.builtin.unarchive:
+    src: "/tmp/sonarqube-{{ sonarqube_version }}.zip"
+    dest: /opt/
+    remote_src: true
+    creates: "{{ sonarqube_extracted_dir }}/bin"
+  become: true
+
+- name: Create /opt/sonarqube symlink to versioned dir
+  ansible.builtin.file:
+    src: "{{ sonarqube_extracted_dir }}"
+    dest: "{{ sonarqube_install_dir }}"
+    state: link
+    force: true
+  become: true
+
+- name: Ensure ownership of SonarQube install dir
+  ansible.builtin.file:
+    path: "{{ sonarqube_extracted_dir }}"
+    owner: "{{ sonarqube_user }}"
+    group: "{{ sonarqube_group }}"
+    recurse: true
+    state: directory
+  become: true
+
+- name: Render sonar.properties
+  ansible.builtin.template:
+    src: sonar.properties.j2
+    dest: "{{ sonarqube_install_dir }}/conf/sonar.properties"
+    owner: "{{ sonarqube_user }}"
+    group: "{{ sonarqube_group }}"
+    mode: "0640"
+  become: true
+  no_log: true
+  notify: restart sonarqube
+
+- name: Render sonarqube systemd unit
+  ansible.builtin.template:
+    src: sonarqube.service.j2
+    dest: /etc/systemd/system/sonarqube.service
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify: restart sonarqube
+
+- name: systemd daemon-reload
+  ansible.builtin.systemd:
+    daemon_reload: true
+  become: true
+
+- name: Enable + start sonarqube
+  ansible.builtin.systemd:
+    name: sonarqube
+    enabled: true
+    state: started
+  become: true
+
+- name: Wait for SonarQube API to be UP
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ sonarqube_port }}/api/system/status"
+    return_content: true
+  register: sq_status
+  retries: 30
+  delay: 10
+  until: sq_status.status == 200 and (sq_status.json.status | default('')) == 'UP'

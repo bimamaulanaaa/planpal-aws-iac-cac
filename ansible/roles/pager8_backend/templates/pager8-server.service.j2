@@ -1,0 +1,31 @@
+[Unit]
+Description=Pager8 backend HTTP server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ pager8_backend_user }}
+Group={{ pager8_backend_group }}
+
+WorkingDirectory={{ pager8_backend_current_link }}
+EnvironmentFile={{ pager8_backend_current_link }}/env
+ExecStart={{ pager8_backend_current_link }}/bin/{{ pager8_backend_server_unit }}
+
+Restart=on-failure
+RestartSec=5s
+StartLimitBurst=5
+StartLimitIntervalSec=60
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths={{ pager8_backend_install_dir }}
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier={{ pager8_backend_server_unit }}
+
+[Install]
+WantedBy=multi-user.target

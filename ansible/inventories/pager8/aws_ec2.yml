@@ -1,0 +1,21 @@
+---
+plugin: amazon.aws.aws_ec2
+
+regions:
+  - ap-southeast-3
+
+filters:
+  tag:Project: planpal
+  tag:Env: global
+  tag:AnsibleRole: pager8_backend
+  instance-state-name:
+    - running
+
+keyed_groups:
+  - key: tags.AnsibleRole
+    prefix: role
+  - key: tags.Env
+    prefix: env
+
+hostnames:
+  - instance-id

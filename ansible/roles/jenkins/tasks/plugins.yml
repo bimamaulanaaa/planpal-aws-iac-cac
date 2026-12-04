@@ -1,0 +1,71 @@
+---
+- name: Ensure /opt/jenkins dir
+  ansible.builtin.file:
+    path: /opt/jenkins
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Download jenkins-plugin-cli jar
+  ansible.builtin.get_url:
+    url: "{{ jenkins_plugin_cli_url }}"
+    dest: "{{ jenkins_plugin_cli_jar }}"
+    mode: "0644"
+  become: true
+
+- name: Install jenkins-plugin-cli wrapper
+  ansible.builtin.copy:
+    dest: /usr/local/bin/jenkins-plugin-cli
+    mode: "0755"
+    content: |
+      #!/bin/sh
+      exec java -jar {{ jenkins_plugin_cli_jar }} "$@"
+  become: true
+
+- name: Render plugins.txt
+  ansible.builtin.template:
+    src: plugins.txt.j2
+    dest: "{{ jenkins_home }}/plugins.txt"
+    owner: "{{ jenkins_user }}"
+    group: "{{ jenkins_group }}"
+    mode: "0644"
+  become: true
+  register: plugins_file
+
+- name: Count already-installed plugin jars
+  ansible.builtin.find:
+    paths: "{{ jenkins_plugins_dir }}"
+    patterns:
+      - "*.jpi"
+      - "*.hpi"
+    file_type: file
+  register: existing_plugins
+  become: true
+
+- name: Install Jenkins plugins
+  ansible.builtin.command:
+    cmd: >
+      jenkins-plugin-cli
+      --plugin-file {{ jenkins_home }}/plugins.txt
+      --plugin-download-directory {{ jenkins_plugins_dir }}
+      --latest
+  become: true
+  register: plugin_install
+  when: plugins_file.changed or (existing_plugins.matched | int) < (jenkins_plugins | length)
+  notify: restart jenkins
+
+- name: Show plugin install output on failure
+  ansible.builtin.debug:
+    var: plugin_install
+  when: plugin_install.failed | default(false)
+
+- name: Ensure plugin dir ownership
+  ansible.builtin.file:
+    path: "{{ jenkins_plugins_dir }}"
+    owner: "{{ jenkins_user }}"
+    group: "{{ jenkins_group }}"
+    recurse: true
+    state: directory
+  become: true

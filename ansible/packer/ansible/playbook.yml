@@ -1,0 +1,7 @@
+---
+- name: Provision planpal base AMI
+  hosts: default
+  become: true
+  gather_facts: true
+  roles:
+    - base

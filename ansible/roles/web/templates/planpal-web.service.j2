@@ -1,0 +1,31 @@
+[Unit]
+Description=PlanPal web (Next.js standalone)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ web_user }}
+Group={{ web_group }}
+
+WorkingDirectory={{ web_current_link }}
+EnvironmentFile={{ web_current_link }}/env
+ExecStart=/usr/bin/node {{ web_current_link }}/server.js
+
+Restart=on-failure
+RestartSec=5s
+StartLimitBurst=5
+StartLimitIntervalSec=60
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths={{ web_install_dir }}
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier={{ web_unit }}
+
+[Install]
+WantedBy=multi-user.target

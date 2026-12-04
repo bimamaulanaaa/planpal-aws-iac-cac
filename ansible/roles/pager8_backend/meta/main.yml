@@ -1,0 +1,8 @@
+---
+galaxy_info:
+  role_name: pager8_backend
+  author: planpal
+  description: Deploy the Pager8 backend service.
+  license: MIT
+  min_ansible_version: "2.15"
+dependencies: []

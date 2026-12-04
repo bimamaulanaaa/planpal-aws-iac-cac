@@ -1,0 +1,42 @@
+---
+- name: Install base packages (Java, unzip, curl, psycopg2, acl)
+  ansible.builtin.apt:
+    name:
+      - openjdk-17-jre-headless
+      - unzip
+      - curl
+      - python3-psycopg2
+      - acl
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  become: true
+
+- name: Set kernel parameters for SonarQube (vm.max_map_count)
+  ansible.posix.sysctl:
+    name: vm.max_map_count
+    value: "524288"
+    state: present
+    sysctl_set: true
+    reload: true
+  become: true
+
+- name: Set kernel parameters for SonarQube (fs.file-max)
+  ansible.posix.sysctl:
+    name: fs.file-max
+    value: "131072"
+    state: present
+    sysctl_set: true
+    reload: true
+  become: true
+
+- name: Configure security limits for sonarqube user
+  ansible.builtin.copy:
+    dest: /etc/security/limits.d/99-sonarqube.conf
+    content: |
+      sonarqube   -   nofile   131072
+      sonarqube   -   nproc    8192
+    owner: root
+    group: root
+    mode: "0644"
+  become: true

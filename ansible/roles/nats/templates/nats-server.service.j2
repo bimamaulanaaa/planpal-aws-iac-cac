@@ -1,0 +1,16 @@
+[Unit]
+Description=NATS Server (JetStream)
+Documentation=https://docs.nats.io
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart={{ nats_binary }} -c {{ nats_config_file }}
+User={{ nats_user }}
+Group={{ nats_group }}
+Restart=always
+RestartSec=2
+LimitNOFILE={{ nats_limit_nofile }}
+
+[Install]
+WantedBy=multi-user.target

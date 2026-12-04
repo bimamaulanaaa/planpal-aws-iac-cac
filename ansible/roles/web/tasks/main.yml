@@ -1,0 +1,143 @@
+---
+- name: Stop + disable bootstrap nginx placeholder
+  ansible.builtin.systemd:
+    name: nginx
+    state: stopped
+    enabled: false
+  failed_when: false
+
+- name: Remove bootstrap nginx package
+  ansible.builtin.apt:
+    name: nginx
+    state: absent
+    purge: true
+    autoremove: true
+
+- name: End play here in --check mode or molecule test (deploy tasks below need S3/Secrets)
+  ansible.builtin.meta: end_host
+  when: ansible_check_mode or (web_molecule_test | default(false))
+
+- name: Resolve `latest` tag from S3
+  ansible.builtin.command: >
+    /usr/local/bin/aws s3 cp
+    s3://{{ web_s3_bucket }}/{{ web_s3_prefix }}/latest.txt -
+  register: _latest_txt
+  check_mode: false
+  changed_when: false
+  when: web_artifact_tag == "latest"
+
+- name: Set _web_resolved_tag
+  ansible.builtin.set_fact:
+    _web_resolved_tag: >-
+      {{ (_latest_txt.stdout | trim) if web_artifact_tag == "latest"
+         else web_artifact_tag }}
+
+- name: Fail if resolved tag is empty
+  ansible.builtin.fail:
+    msg: "Could not resolve web_artifact_tag={{ web_artifact_tag }} to a real tag."
+  when: _web_resolved_tag | length == 0
+
+- name: Show resolved deploy target
+  ansible.builtin.debug:
+    msg: "Deploying tag {{ _web_resolved_tag }} to {{ web_release_dir }}"
+
+- name: Ensure release directory exists
+  ansible.builtin.file:
+    path: "{{ web_release_dir }}"
+    state: directory
+    owner: "{{ web_user }}"
+    group: "{{ web_group }}"
+    mode: "0755"
+
+- name: Check if this release is already fully downloaded
+  ansible.builtin.stat:
+    path: "{{ web_release_dir }}/MANIFEST"
+  register: _release_manifest
+
+- name: Sync artifact from S3
+  ansible.builtin.command: >
+    /usr/local/bin/aws s3 sync
+    s3://{{ web_s3_bucket }}/{{ web_s3_prefix }}/{{ _web_resolved_tag }}/
+    {{ web_release_dir }}/
+    --only-show-errors
+  when: not _release_manifest.stat.exists
+  changed_when: true
+
+- name: Chown the release tree to planpalweb
+  ansible.builtin.file:
+    path: "{{ web_release_dir }}"
+    state: directory
+    recurse: true
+    owner: "{{ web_user }}"
+    group: "{{ web_group }}"
+
+- name: Template env file
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ web_release_dir }}/env"
+    owner: "{{ web_user }}"
+    group: "{{ web_group }}"
+    mode: "0640"
+  notify: Restart planpal-web
+
+- name: Template planpal-web systemd unit
+  ansible.builtin.template:
+    src: planpal-web.service.j2
+    dest: "/etc/systemd/system/{{ web_unit }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart planpal-web
+
+- name: Flip current symlink to new release
+  ansible.builtin.file:
+    src: "{{ web_release_dir }}"
+    dest: "{{ web_current_link }}"
+    state: link
+    force: true
+    owner: "{{ web_user }}"
+    group: "{{ web_group }}"
+  notify: Restart planpal-web
+
+- name: Fire pending restarts before health check
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable planpal-web on boot
+  ansible.builtin.systemd:
+    name: "{{ web_unit }}"
+    enabled: true
+    state: started
+
+- name: Wait for planpal-web
+  ansible.builtin.uri:
+    url: "{{ web_health_url }}"
+    status_code: [200, 301, 302, 307, 308]
+  register: _health
+  retries: 20
+  delay: 3
+  until: _health.status in [200, 301, 302, 307, 308]
+  changed_when: false
+
+- name: Report health status
+  ansible.builtin.debug:
+    msg: "planpal-web returned HTTP {{ _health.status }}"
+
+- name: List releases on disk with mtimes
+  ansible.builtin.command: >
+    find {{ web_install_dir }}/releases -maxdepth 1 -mindepth 1 -type d -printf "%T@\t%p\n"
+  register: _releases
+  changed_when: false
+
+- name: Compute releases to delete (all but newest N)
+  ansible.builtin.set_fact:
+    _releases_to_delete: >-
+      {{ (_releases.stdout_lines | sort(reverse=true)
+          | map('split', '\t') | map('last') | list)[web_releases_to_keep:] }}
+
+- name: Prune old release directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ _releases_to_delete | default([]) }}"

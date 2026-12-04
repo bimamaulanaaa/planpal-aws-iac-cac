@@ -1,0 +1,30 @@
+---
+- name: Baseline every host
+  hosts: all
+  become: true
+  gather_facts: true
+  roles:
+    - common
+    - telemetry_agent
+
+- name: Import NATS playbook
+  ansible.builtin.import_playbook: nats.yml
+
+- name: Import Redis playbook
+  ansible.builtin.import_playbook: redis.yml
+
+- name: Backend fleet
+  hosts: role_backend
+  become: true
+  gather_facts: true
+  serial: 1
+  roles:
+    - backend
+
+- name: Web fleet
+  hosts: role_web
+  become: true
+  gather_facts: true
+  serial: 1
+  roles:
+    - web

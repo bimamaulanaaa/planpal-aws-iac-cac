@@ -1,0 +1,24 @@
+---
+- name: Install base packages (Java, curl, unzip, gpg, ca-certs)
+  ansible.builtin.apt:
+    name:
+      - "{{ jenkins_java_pkg }}"
+      - curl
+      - unzip
+      - gnupg
+      - ca-certificates
+      - jq
+      - acl
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  become: true
+
+- name: Ensure Jenkins env dir
+  ansible.builtin.file:
+    path: "{{ jenkins_env_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  become: true

@@ -1,0 +1,8 @@
+---
+- name: Configure observability stack
+  hosts: role_observability
+  gather_facts: true
+  become: false
+  roles:
+    - telemetry_agent
+    - observability

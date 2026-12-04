@@ -1,0 +1,17 @@
+---
+web_s3_bucket: "planpal-prd-artifacts-123456789012"
+web_s3_prefix: "planpal-web"
+
+web_artifact_tag: "latest"
+
+web_secret_path: "planpal-prd-secret-web"
+web_secret_source: "aws_secret_manager"
+web_aws_region: "ap-southeast-3"
+
+web_port: 3000
+web_health_url: "http://127.0.0.1:{{ web_port }}/"
+
+web_node_major: 22
+web_releases_to_keep: 3
+
+web_otel_endpoint: "http://observability.private.example.com:4318"

@@ -1,0 +1,9 @@
+---
+- import_tasks: vpn.yml
+  tags: [ai_runner, vpn]
+
+- import_tasks: docker.yml
+  tags: [ai_runner, docker]
+
+- import_tasks: agent.yml
+  tags: [ai_runner, agent]

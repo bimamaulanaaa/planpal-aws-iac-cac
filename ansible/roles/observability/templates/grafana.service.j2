@@ -1,0 +1,30 @@
+[Unit]
+Description=Grafana
+Documentation=https://grafana.com/docs
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ observability_grafana_user }}
+Group={{ observability_grafana_group }}
+EnvironmentFile={{ observability_grafana_env_file }}
+WorkingDirectory={{ observability_grafana_install_dir }}
+ExecStart={{ observability_grafana_bin }} \
+  --homepath={{ observability_grafana_install_dir }} \
+  --config={{ observability_grafana_config_file }}
+Restart=always
+RestartSec=5
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths={{ observability_grafana_data_dir }} {{ observability_grafana_log_dir }}
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=grafana
+
+[Install]
+WantedBy=multi-user.target

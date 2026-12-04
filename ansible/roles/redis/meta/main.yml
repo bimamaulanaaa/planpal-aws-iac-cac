@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  role_name: redis
+  namespace: planpal
+  author: Platform
+  description: Install redis-server + persistent config on the data volume.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - noble
+
+dependencies: []

@@ -1,0 +1,7 @@
+---
+- name: Setup OpenVPN server
+  hosts: role_openvpn
+  gather_facts: true
+  become: false
+  roles:
+    - openvpn

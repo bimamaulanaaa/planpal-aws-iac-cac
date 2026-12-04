@@ -1,0 +1,9 @@
+---
+- name: Configure NATS
+  hosts: role_nats
+  gather_facts: true
+  become: false
+  vars:
+    nats_manage_data_volume: false
+  roles:
+    - nats

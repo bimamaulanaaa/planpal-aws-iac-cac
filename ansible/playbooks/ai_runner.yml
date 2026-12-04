@@ -1,0 +1,7 @@
+---
+- name: AI runner (Jenkins agent on institute VPN)
+  hosts: role_ai_runner
+  become: true
+  gather_facts: true
+  roles:
+    - ai_runner

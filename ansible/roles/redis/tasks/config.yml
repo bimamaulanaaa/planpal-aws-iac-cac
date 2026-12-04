@@ -1,0 +1,19 @@
+---
+- name: Ensure Redis config dir
+  ansible.builtin.file:
+    path: "{{ redis_config_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Render Redis config
+  ansible.builtin.template:
+    src: redis.conf.j2
+    dest: "{{ redis_config_file }}"
+    owner: redis
+    group: redis
+    mode: "0640"
+  become: true
+  notify: restart redis

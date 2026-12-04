@@ -1,0 +1,45 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check Redis config file
+      ansible.builtin.stat:
+        path: /etc/redis/redis.conf
+      register: redis_config
+
+    - name: Check Redis data dir
+      ansible.builtin.stat:
+        path: /var/lib/redis
+      register: redis_data
+
+    - name: Read service facts
+      ansible.builtin.service_facts:
+
+    - name: Check Redis port
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 6379
+        timeout: 10
+
+    - name: Ping Redis
+      ansible.builtin.command: redis-cli -h 127.0.0.1 -p 6379 ping
+      changed_when: false
+      register: redis_ping
+
+    - name: Read Redis config
+      ansible.builtin.slurp:
+        src: /etc/redis/redis.conf
+      register: redis_config_body
+
+    - name: Assert Redis files and config
+      ansible.builtin.assert:
+        that:
+          - redis_config.stat.exists
+          - redis_config.stat.mode == "0640"
+          - redis_data.stat.isdir
+          - ansible_facts.services["redis-server.service"].state == "running"
+          - redis_ping.stdout == "PONG"
+          - "'bind 0.0.0.0' in (redis_config_body.content | b64decode)"
+          - "'port 6379' in (redis_config_body.content | b64decode)"
+          - "'appendonly yes' in (redis_config_body.content | b64decode)"

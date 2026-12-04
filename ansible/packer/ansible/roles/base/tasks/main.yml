@@ -1,0 +1,118 @@
+---
+- name: Wait for cloud-init
+  ansible.builtin.command: cloud-init status --wait
+  changed_when: false
+  failed_when: false
+
+- name: Apt update + safe upgrade
+  ansible.builtin.apt:
+    update_cache: true
+    upgrade: safe
+
+- name: Install common packages
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - unzip
+      - git
+      - gnupg
+      - jq
+      - python3
+      - python3-pip
+      - python3-boto3
+      - acl
+    state: present
+    install_recommends: false
+
+- name: Check AWS CLI presence
+  ansible.builtin.stat:
+    path: /usr/local/bin/aws
+  register: awscli_bin
+
+- name: Download AWS CLI v2 installer
+  ansible.builtin.get_url:
+    url: https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip
+    dest: /tmp/awscli.zip
+    mode: "0644"
+  when: not awscli_bin.stat.exists
+
+- name: Unarchive AWS CLI installer
+  ansible.builtin.unarchive:
+    src: /tmp/awscli.zip
+    dest: /tmp
+    remote_src: true
+    creates: /tmp/aws/install
+  when: not awscli_bin.stat.exists
+
+- name: Install AWS CLI v2
+  ansible.builtin.command: /tmp/aws/install --update
+  when: not awscli_bin.stat.exists
+  changed_when: true
+
+- name: Cleanup AWS CLI installer
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /tmp/awscli.zip
+    - /tmp/aws
+
+- name: Install session-manager-plugin
+  ansible.builtin.apt:
+    deb: https://s3.amazonaws.com/session-manager-downloads/plugin/latest/ubuntu_64bit/session-manager-plugin.deb
+
+- name: Ensure apt keyrings dir
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Add Grafana APT signing key
+  ansible.builtin.get_url:
+    url: https://apt.grafana.com/gpg.key
+    dest: /etc/apt/keyrings/grafana.asc
+    mode: "0644"
+
+- name: Add Grafana APT repository
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/etc/apt/keyrings/grafana.asc] https://apt.grafana.com stable main"
+    filename: grafana
+    state: present
+    update_cache: true
+
+- name: Install Grafana Alloy
+  ansible.builtin.apt:
+    name: alloy
+    state: present
+    install_recommends: false
+
+- name: Disable Alloy (config comes from host Ansible role, not baked in)
+  ansible.builtin.systemd:
+    name: alloy
+    enabled: false
+    state: stopped
+
+- name: Install bootstrap-health.service
+  ansible.builtin.copy:
+    src: bootstrap-health.service
+    dest: /etc/systemd/system/bootstrap-health.service
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Enable bootstrap-health (starts on next boot)
+  ansible.builtin.systemd:
+    name: bootstrap-health
+    enabled: true
+    daemon_reload: true
+
+- name: Apt autoremove + clean
+  ansible.builtin.apt:
+    autoremove: true
+    clean: true
+
+- name: Truncate log files (reduce AMI size)
+  ansible.builtin.shell: |
+    find /var/log -type f -name "*.log" -exec truncate -s 0 {} \;
+  changed_when: false

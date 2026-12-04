@@ -1,0 +1,47 @@
+---
+- name: Install base packages for observability stack
+  ansible.builtin.apt:
+    name:
+      - unzip
+      - curl
+      - ca-certificates
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  become: true
+
+- name: Ensure component groups
+  ansible.builtin.group:
+    name: "{{ item }}"
+    system: true
+    state: present
+  loop:
+    - "{{ observability_victoriametrics_group }}"
+    - "{{ observability_loki_group }}"
+    - "{{ observability_tempo_group }}"
+    - "{{ observability_grafana_group }}"
+  become: true
+
+- name: Ensure component users
+  ansible.builtin.user:
+    name: "{{ item.user }}"
+    group: "{{ item.group }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ item.home }}"
+    create_home: false
+    state: present
+  loop:
+    - user: "{{ observability_victoriametrics_user }}"
+      group: "{{ observability_victoriametrics_group }}"
+      home: "{{ observability_victoriametrics_data_dir }}"
+    - user: "{{ observability_loki_user }}"
+      group: "{{ observability_loki_group }}"
+      home: "{{ observability_loki_data_dir }}"
+    - user: "{{ observability_tempo_user }}"
+      group: "{{ observability_tempo_group }}"
+      home: "{{ observability_tempo_data_dir }}"
+    - user: "{{ observability_grafana_user }}"
+      group: "{{ observability_grafana_group }}"
+      home: "{{ observability_grafana_data_dir }}"
+  become: true

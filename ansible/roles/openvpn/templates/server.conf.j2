@@ -1,0 +1,42 @@
+port {{ openvpn_port }}
+proto {{ openvpn_proto }}
+dev {{ openvpn_dev }}
+
+ca {{ openvpn_server_dir }}/ca.crt
+cert {{ openvpn_server_dir }}/server.crt
+key {{ openvpn_server_dir }}/server.key
+dh {{ openvpn_server_dir }}/dh.pem
+tls-auth {{ openvpn_server_dir }}/ta.key 0
+
+server {{ openvpn_client_subnet }} {{ openvpn_client_netmask }}
+topology subnet
+
+{% for r in openvpn_push_routes %}
+push "route {{ r }}"
+{% endfor %}
+
+{% for d in openvpn_push_dns %}
+push "dhcp-option DNS {{ d }}"
+{% endfor %}
+
+keepalive 10 120
+cipher {{ openvpn_cipher }}
+auth {{ openvpn_auth }}
+
+tun-mtu 1400
+mssfix 1360
+fast-io
+sndbuf 393216
+rcvbuf 393216
+push "sndbuf 393216"
+push "rcvbuf 393216"
+
+persist-key
+persist-tun
+user nobody
+group nogroup
+
+status /var/log/openvpn/openvpn-status.log
+log-append /var/log/openvpn/openvpn.log
+verb 3
+explicit-exit-notify 1

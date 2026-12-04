@@ -1,0 +1,31 @@
+---
+ai_runner_aws_region: ap-southeast-3
+
+# Secrets Manager (read by the instance's IAM role)
+ai_runner_vpn_secret_name: planpal-ai-runner-vpn          # JSON: {ovpn_config}
+ai_runner_jenkins_secret_name: planpal-ai-runner-jenkins  # JSON: {agent_secret}
+
+# Institute VPN (OpenVPN) — lets the runner reach LiteLLM (172.31.x)
+ai_runner_vpn_name: institute
+ai_runner_vpn_config_path: "/etc/openvpn/client/{{ ai_runner_vpn_name }}.conf"
+# Split-tunnel: only these subnets go through the VPN (LiteLLM lives at 172.31.254.x).
+# Everything else keeps the local route so the planpal VPC (Jenkins) stays reachable.
+ai_runner_vpn_routes:
+  - "172.31.254.0 255.255.255.0"
+
+# Jenkins JNLP inbound agent.
+# Connect to Jenkins' native port (8080) directly over the internal VPC, NOT
+# via the nginx TLS vhost (:443) — nginx doesn't proxy the agent WebSocket, and
+# the direct port avoids the internal self-signed cert. The human UI stays TLS.
+ai_runner_jenkins_url: "http://jenkins.private.example.com:8080"
+ai_runner_jenkins_node_name: ai-runner
+ai_runner_agent_user: jenkins-agent
+ai_runner_agent_home: /opt/jenkins-agent
+# Must match the controller's JVM major (Jenkins runs on Java 21; a Java 17
+# agent hits UnsupportedClassVersionError on the remoting classes).
+ai_runner_java_pkg: openjdk-21-jre-headless
+ai_runner_java_bin: /usr/lib/jvm/java-21-openjdk-amd64/bin/java
+
+# Reachability check target (LiteLLM host, only routable once VPN is up)
+ai_runner_litellm_host: llm.example.com
+ai_runner_litellm_port: 443

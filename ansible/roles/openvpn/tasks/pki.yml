@@ -1,0 +1,63 @@
+---
+- name: Ensure easy-rsa dir
+  ansible.builtin.file:
+    path: "{{ openvpn_easyrsa_dir }}"
+    state: directory
+    mode: "0755"
+  become: true
+
+- name: Initialize PKI
+  ansible.builtin.command: /usr/share/easy-rsa/easyrsa init-pki
+  args:
+    chdir: "{{ openvpn_easyrsa_dir }}"
+    creates: "{{ openvpn_easyrsa_dir }}/pki"
+  become: true
+
+- name: Build CA (no passphrase)
+  ansible.builtin.command: /usr/share/easy-rsa/easyrsa --batch --req-cn={{ openvpn_ca_cn }} build-ca nopass
+  args:
+    chdir: "{{ openvpn_easyrsa_dir }}"
+    creates: "{{ openvpn_easyrsa_dir }}/pki/ca.crt"
+  become: true
+
+- name: Generate DH params
+  ansible.builtin.command: /usr/share/easy-rsa/easyrsa --batch gen-dh
+  args:
+    chdir: "{{ openvpn_easyrsa_dir }}"
+    creates: "{{ openvpn_easyrsa_dir }}/pki/dh.pem"
+  become: true
+  async: 900
+  poll: 30
+
+- name: Build server cert + key
+  ansible.builtin.command: /usr/share/easy-rsa/easyrsa --batch build-server-full server nopass
+  args:
+    chdir: "{{ openvpn_easyrsa_dir }}"
+    creates: "{{ openvpn_easyrsa_dir }}/pki/issued/server.crt"
+  become: true
+
+- name: Generate TLS auth key
+  ansible.builtin.command: openvpn --genkey secret {{ openvpn_easyrsa_dir }}/pki/ta.key
+  args:
+    creates: "{{ openvpn_easyrsa_dir }}/pki/ta.key"
+  become: true
+
+- name: Stage server artifacts
+  ansible.builtin.copy:
+    src: "{{ openvpn_easyrsa_dir }}/pki/{{ item.src }}"
+    dest: "{{ openvpn_server_dir }}/{{ item.dest }}"
+    remote_src: true
+    mode: "0600"
+  loop:
+    - src: "ca.crt"
+      dest: "ca.crt"
+    - src: "issued/server.crt"
+      dest: "server.crt"
+    - src: "private/server.key"
+      dest: "server.key"
+    - src: "dh.pem"
+      dest: "dh.pem"
+    - src: "ta.key"
+      dest: "ta.key"
+  become: true
+  notify: restart openvpn server

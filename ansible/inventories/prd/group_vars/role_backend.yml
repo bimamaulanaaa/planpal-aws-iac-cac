@@ -1,0 +1,22 @@
+---
+backend_s3_bucket: "planpal-prd-artifacts-123456789012"
+backend_s3_prefix: "planpal-backend"
+
+backend_artifact_tag: "latest"
+
+backend_secret_path: "planpal-prd-secret-backend"
+backend_secret_source: "aws_secret_manager"
+backend_aws_region: "ap-southeast-3"
+
+backend_port: 8088
+backend_health_url: "http://127.0.0.1:{{ backend_port }}/api/v1/health"
+
+backend_releases_to_keep: 3
+
+backend_otlp_endpoint: "http://observability.private.example.com:4317"
+backend_otlp_service_name: planpal-server-prd
+
+backend_db_master_secret_id: "rds!db-27008214-173b-4cd1-b66b-8a1376e0b6ce"
+backend_db_host: "planpal-prd-rds-postgres.ctymksooso3w.ap-southeast-3.rds.amazonaws.com"
+backend_db_port: 5432
+backend_db_name: "planpal"

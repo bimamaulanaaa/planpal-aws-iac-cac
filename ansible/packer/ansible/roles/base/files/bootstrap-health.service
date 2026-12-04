@@ -1,0 +1,23 @@
+[Unit]
+Description=Bootstrap health placeholder (replaces nginx bootstrap in user_data)
+Documentation=https://example.com/docs/runbook
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=BOOTSTRAP_HEALTH_PORT=8080
+ExecStart=/usr/bin/python3 -c "\
+import http.server, socketserver, os; \
+port = int(os.environ.get('BOOTSTRAP_HEALTH_PORT', '8080')); \
+H = type('H', (http.server.BaseHTTPRequestHandler,), \
+  {'do_GET': lambda self: (self.send_response(200), self.end_headers(), self.wfile.write(b'ok\\n')), \
+   'log_message': lambda self, *a: None}); \
+socketserver.TCPServer(('', port), H).serve_forever()"
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

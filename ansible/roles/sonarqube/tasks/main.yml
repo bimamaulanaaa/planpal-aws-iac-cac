@@ -1,0 +1,15 @@
+---
+- import_tasks: prereqs.yml
+  tags: [sonarqube, prereqs]
+
+- import_tasks: postgres.yml
+  tags: [sonarqube, postgres]
+
+- import_tasks: sonarqube.yml
+  tags: [sonarqube]
+
+- import_tasks: plugins.yml
+  tags: [sonarqube, plugins]
+
+- import_tasks: nginx.yml
+  tags: [sonarqube, nginx]

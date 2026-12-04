@@ -1,0 +1,14 @@
+---
+- name: Setup Redis data volume
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: storage_volume.yml
+  vars:
+    svc_name: Redis
+    svc_user: "{{ redis_user }}"
+    svc_group: "{{ redis_group }}"
+    svc_data_dir: "{{ redis_data_dir }}"
+    svc_data_device: "{{ redis_data_device }}"
+    svc_data_fstype: "{{ redis_data_fstype }}"
+    svc_manage_data_volume: "{{ redis_manage_data_volume }}"
+    svc_data_mode: "0750"

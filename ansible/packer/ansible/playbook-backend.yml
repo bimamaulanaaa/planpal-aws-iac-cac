@@ -1,0 +1,8 @@
+---
+- name: Provision planpal backend AMI
+  hosts: default
+  become: true
+  gather_facts: true
+  roles:
+    - base
+    - backend-runtime

@@ -1,0 +1,20 @@
+---
+- name: Ensure NATS config dir
+  ansible.builtin.file:
+    path: "{{ nats_config_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Render NATS config
+  ansible.builtin.template:
+    src: nats-server.conf.j2
+    dest: "{{ nats_config_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: "{{ nats_binary }} -c %s -t"
+  become: true
+  notify: restart nats

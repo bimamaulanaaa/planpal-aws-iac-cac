@@ -1,0 +1,82 @@
+---
+- name: Install OpenVPN client
+  ansible.builtin.apt:
+    name: openvpn
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  become: true
+
+- name: Fetch VPN config from Secrets Manager
+  ansible.builtin.command:
+    argv:
+      - aws
+      - secretsmanager
+      - get-secret-value
+      - --secret-id
+      - "{{ ai_runner_vpn_secret_name }}"
+      - --region
+      - "{{ ai_runner_aws_region }}"
+      - --query
+      - SecretString
+      - --output
+      - text
+  register: _vpn_secret_raw
+  changed_when: false
+  no_log: true
+  become: true
+
+- name: Parse VPN secret
+  ansible.builtin.set_fact:
+    _vpn_ovpn: "{{ (_vpn_secret_raw.stdout | from_json).ovpn_config }}"
+  no_log: true
+
+- name: Fail if VPN config is still a placeholder
+  ansible.builtin.assert:
+    that:
+      - _vpn_ovpn is defined
+      - _vpn_ovpn | length > 50
+      - _vpn_ovpn != 'PLACEHOLDER'
+    fail_msg: "Secret {{ ai_runner_vpn_secret_name }} has no real .ovpn config yet (still PLACEHOLDER)."
+
+- name: Write OpenVPN client config
+  ansible.builtin.copy:
+    content: |
+      {{ _vpn_ovpn }}
+
+      # --- managed by ansible: split-tunnel ---
+      # Ignore server-pushed routes/redirect-gateway/DNS so the VPN does NOT
+      # capture the default route (which would break access to the planpal VPC,
+      # e.g. the Jenkins controller). Only the LiteLLM subnet(s) go via the VPN.
+      route-nopull
+      {% for r in ai_runner_vpn_routes %}
+      route {{ r }}
+      {% endfor %}
+    dest: "{{ ai_runner_vpn_config_path }}"
+    owner: root
+    group: root
+    mode: "0600"
+  become: true
+  no_log: true
+  notify: Restart openvpn client
+
+- name: Enable + start OpenVPN client
+  ansible.builtin.systemd:
+    name: "openvpn-client@{{ ai_runner_vpn_name }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+
+# Apply a changed VPN config (split-tunnel) immediately, before the checks
+# below — otherwise the restart handler only runs at the end of the play and
+# the routing changes wouldn't take effect for the agent.jar download.
+- name: Apply VPN config changes now
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for LiteLLM reachable over the tunnel
+  ansible.builtin.wait_for:
+    host: "{{ ai_runner_litellm_host }}"
+    port: "{{ ai_runner_litellm_port }}"
+    timeout: 60
+  become: true

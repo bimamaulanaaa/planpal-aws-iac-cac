@@ -1,0 +1,55 @@
+---
+- name: Verify - sonarqube role
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Gather installed package facts
+      ansible.builtin.package_facts:
+        manager: apt
+
+    - name: Assert Java 17 installed (once role populated)
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.packages['openjdk-17-jre-headless'] is defined
+            or ansible_facts.packages['openjdk-17-jdk'] is defined
+            or ansible_facts.packages['temurin-17-jdk'] is defined
+        fail_msg: no Java 17 package detected
+      when: not (sonarqube_skip_java_check | default(false) | bool)
+
+    - name: Assert postgresql-16 installed
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.packages['postgresql-16'] is defined
+        fail_msg: postgresql-16 not installed
+      when: not (sonarqube_skip_postgres_check | default(false) | bool)
+
+    - name: Stat sonarqube install directory
+      ansible.builtin.stat:
+        path: /opt/sonarqube
+      register: sonarqube_install_dir
+
+    - name: Assert SonarQube install dir present
+      ansible.builtin.assert:
+        that:
+          - sonarqube_install_dir.stat.exists
+          - sonarqube_install_dir.stat.isdir
+      when: not (sonarqube_skip_install_dir_check | default(false) | bool)
+
+    - name: Stat sonar.properties
+      ansible.builtin.stat:
+        path: /opt/sonarqube/conf/sonar.properties
+      register: sonarqube_properties_file
+
+    - name: Assert sonar.properties rendered
+      ansible.builtin.assert:
+        that:
+          - sonarqube_properties_file.stat.exists
+      when: not (sonarqube_skip_config_check | default(false) | bool)
+
+    - name: Assert nginx installed
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.packages['nginx'] is defined
+        fail_msg: nginx (reverse proxy) not installed
+      when: not (sonarqube_skip_nginx_check | default(false) | bool)

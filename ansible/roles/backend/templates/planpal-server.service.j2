@@ -1,0 +1,32 @@
+[Unit]
+Description=PlanPal backend HTTP server
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User={{ backend_user }}
+Group={{ backend_group }}
+
+WorkingDirectory={{ backend_current_link }}
+EnvironmentFile={{ backend_current_link }}/env
+Environment=APP__SERVER__METRICS_PORT={{ backend_metrics_port }}
+ExecStart={{ backend_current_link }}/bin/{{ backend_server_unit }}
+
+Restart=on-failure
+RestartSec=5s
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths={{ backend_install_dir }}
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier={{ backend_server_unit }}
+
+[Install]
+WantedBy=multi-user.target

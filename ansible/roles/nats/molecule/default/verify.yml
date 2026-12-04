@@ -1,0 +1,48 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check NATS config file
+      ansible.builtin.stat:
+        path: /etc/nats/nats-server.conf
+      register: nats_config
+
+    - name: Check NATS store dir
+      ansible.builtin.stat:
+        path: /var/lib/nats/jetstream
+      register: nats_store
+
+    - name: Check NATS service file
+      ansible.builtin.stat:
+        path: /etc/systemd/system/nats-server.service
+      register: nats_service_file
+
+    - name: Read service facts
+      ansible.builtin.service_facts:
+
+    - name: Check NATS port
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 4222
+        timeout: 10
+
+    - name: Validate NATS config
+      ansible.builtin.command: nats-server -c /etc/nats/nats-server.conf -t
+      changed_when: false
+
+    - name: Read NATS config
+      ansible.builtin.slurp:
+        src: /etc/nats/nats-server.conf
+      register: nats_config_body
+
+    - name: Assert NATS files and config
+      ansible.builtin.assert:
+        that:
+          - nats_config.stat.exists
+          - nats_config.stat.mode == "0644"
+          - nats_service_file.stat.exists
+          - ansible_facts.services["nats-server.service"].state == "running"
+          - nats_store.stat.isdir
+          - "'listen: \"0.0.0.0:4222\"' in (nats_config_body.content | b64decode)"
+          - "'jetstream {' in (nats_config_body.content | b64decode)"

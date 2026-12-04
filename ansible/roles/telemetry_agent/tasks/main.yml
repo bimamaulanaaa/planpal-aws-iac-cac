@@ -1,0 +1,8 @@
+---
+- name: Import node_exporter tasks
+  ansible.builtin.import_tasks: node_exporter.yml
+  tags: [telemetry_agent, node_exporter]
+
+- name: Import alloy tasks
+  ansible.builtin.import_tasks: alloy.yml
+  tags: [telemetry_agent, alloy]

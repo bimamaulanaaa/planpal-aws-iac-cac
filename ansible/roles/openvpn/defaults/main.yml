@@ -1,0 +1,18 @@
+---
+openvpn_port: 1194
+openvpn_proto: udp
+openvpn_dev: tun
+openvpn_cipher: AES-256-GCM
+openvpn_auth: SHA256
+openvpn_client_subnet: "10.100.0.0"
+openvpn_client_netmask: "255.255.255.0"
+openvpn_push_routes:
+  - "10.8.0.0 255.255.0.0"
+openvpn_push_dns:
+  - "10.8.0.2"
+  - "8.8.8.8"
+openvpn_easyrsa_dir: /etc/openvpn/easy-rsa
+openvpn_server_dir: /etc/openvpn/server
+openvpn_ca_cn: "planpal-vpn-ca"
+openvpn_clients: []
+openvpn_client_output_dir: "{{ playbook_dir }}/../client-configs"

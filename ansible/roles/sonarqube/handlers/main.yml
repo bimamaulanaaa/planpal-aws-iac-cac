@@ -1,0 +1,19 @@
+---
+- name: restart sonarqube
+  ansible.builtin.systemd:
+    name: sonarqube
+    state: restarted
+    daemon_reload: true
+  become: true
+
+- name: restart postgres
+  ansible.builtin.systemd:
+    name: postgresql
+    state: restarted
+  become: true
+
+- name: reload nginx
+  ansible.builtin.systemd:
+    name: nginx
+    state: reloaded
+  become: true

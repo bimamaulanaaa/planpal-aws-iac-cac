@@ -1,0 +1,26 @@
+[Unit]
+Description=Prometheus redis_exporter
+Documentation=https://github.com/oliver006/redis_exporter
+After=network-online.target redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ redis_exporter_user }}
+Group={{ redis_exporter_group }}
+ExecStart={{ redis_exporter_bin }} \
+  --redis.addr={{ redis_exporter_redis_addr }} \
+  --web.listen-address={{ redis_exporter_listen_address }}:{{ redis_exporter_port }}
+Restart=always
+RestartSec=5
+
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=redis_exporter
+
+[Install]
+WantedBy=multi-user.target

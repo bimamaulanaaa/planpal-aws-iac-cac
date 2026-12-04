@@ -1,0 +1,49 @@
+# ai-toolkit checkouts are not part of this repository and are excluded from scans.
+skip-path:
+  - ai-toolkit
+
+skip-check:
+  - CKV_SECRET_6
+  - CKV_AWS_130
+  - CKV_AWS_129
+  - CKV_AWS_293
+  - CKV_AWS_353
+  - CKV_AWS_161
+  - CKV_AWS_157
+  - CKV_AWS_226
+  - CKV_AWS_133
+  - CKV_AWS_118
+  - CKV_AWS_149
+  - CKV2_AWS_61
+  - CKV2_AWS_69
+  - CKV_AWS_145
+  - CKV2_AWS_60
+  - CKV2_AWS_62
+  - CKV2_AWS_12
+  - CKV2_AWS_38
+  - CKV2_AWS_57
+  - CKV2_AWS_39
+  - CKV2_AWS_11
+  - CKV_AWS_18
+  - CKV2_AWS_28
+  - CKV_AWS_144
+  - CKV_AWS_382
+  - CKV_AWS_290
+  - CKV_AWS_355
+  - CKV_AWS_354
+  - CKV2_AWS_5
+  - CKV2_AWS_23
+  - CKV_SECRET_4
+  - CKV_AWS_88
+  - CKV_AWS_126
+  - CKV_AWS_260
+  - CKV_AWS_91
+
+hard-fail-on:
+  - CRITICAL
+  - HIGH
+
+soft-fail-on:
+  - MEDIUM
+  - LOW
+  - INFO

@@ -1,0 +1,92 @@
+---
+- name: Fetch pager8 ingest secret from Secrets Manager
+  ansible.builtin.command: >
+    /usr/local/bin/aws secretsmanager get-secret-value
+    --secret-id {{ observability_pager8_secret_name }}
+    --query SecretString --output text
+    --region {{ observability_aws_region }}
+  register: observability_pager8_raw
+  no_log: true
+  changed_when: false
+  check_mode: false
+  become: true
+
+- name: Set pager8 ingest secret fact
+  ansible.builtin.set_fact:
+    observability_pager8_secret: "{{ observability_pager8_raw.stdout | trim }}"
+  no_log: true
+
+- name: Render Grafana datasources
+  ansible.builtin.template:
+    src: datasources.yaml.j2
+    dest: "{{ observability_grafana_datasources_dir }}/planpal.yaml"
+    owner: "{{ observability_grafana_user }}"
+    group: "{{ observability_grafana_group }}"
+    mode: "0640"
+  become: true
+  notify: restart grafana
+
+- name: Render Grafana dashboards provider
+  ansible.builtin.template:
+    src: dashboards-provider.yaml.j2
+    dest: "{{ observability_grafana_dashboards_provider_dir }}/planpal.yaml"
+    owner: "{{ observability_grafana_user }}"
+    group: "{{ observability_grafana_group }}"
+    mode: "0640"
+  become: true
+  notify: restart grafana
+
+- name: Copy starter dashboards
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ observability_grafana_dashboards_dir }}/{{ item | basename }}"
+    owner: "{{ observability_grafana_user }}"
+    group: "{{ observability_grafana_group }}"
+    mode: "0644"
+  loop: "{{ query('fileglob', 'dashboards/*.json') }}"
+  become: true
+  notify: restart grafana
+
+- name: Render Grafana contact points
+  ansible.builtin.template:
+    src: contact-points.yaml.j2
+    dest: "{{ observability_grafana_alerting_dir }}/contact-points.yaml"
+    owner: "{{ observability_grafana_user }}"
+    group: "{{ observability_grafana_group }}"
+    mode: "0640"
+  become: true
+  no_log: true
+  notify: restart grafana
+
+- name: Render Grafana notification policies
+  ansible.builtin.template:
+    src: notification-policies.yaml.j2
+    dest: "{{ observability_grafana_alerting_dir }}/notification-policies.yaml"
+    owner: "{{ observability_grafana_user }}"
+    group: "{{ observability_grafana_group }}"
+    mode: "0640"
+  become: true
+  notify: restart grafana
+
+- name: Render Grafana alert rules
+  ansible.builtin.template:
+    src: alert-rules.yaml.j2
+    dest: "{{ observability_grafana_alerting_dir }}/alert-rules.yaml"
+    owner: "{{ observability_grafana_user }}"
+    group: "{{ observability_grafana_group }}"
+    mode: "0640"
+  become: true
+  notify: restart grafana
+
+- name: Fire pending restarts before health check
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for Grafana to be healthy
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ observability_grafana_port }}/api/health"
+    status_code: 200
+  register: observability_grafana_health
+  retries: 30
+  delay: 5
+  until: observability_grafana_health.status == 200
+  changed_when: false

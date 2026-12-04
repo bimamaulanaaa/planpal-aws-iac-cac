@@ -1,0 +1,8 @@
+---
+- name: Provision planpal web AMI
+  hosts: default
+  become: true
+  gather_facts: true
+  roles:
+    - base
+    - web-runtime

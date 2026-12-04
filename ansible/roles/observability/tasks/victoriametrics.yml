@@ -1,0 +1,79 @@
+---
+- name: Download VictoriaMetrics archive
+  ansible.builtin.get_url:
+    url: "{{ observability_victoriametrics_download_url }}"
+    dest: "/tmp/victoriametrics-{{ observability_victoriametrics_version }}.tar.gz"
+    mode: "0644"
+  become: true
+
+- name: Ensure VictoriaMetrics versioned dir
+  ansible.builtin.file:
+    path: "{{ observability_victoriametrics_versioned_dir }}"
+    state: directory
+    owner: "{{ observability_victoriametrics_user }}"
+    group: "{{ observability_victoriametrics_group }}"
+    mode: "0755"
+  become: true
+
+- name: Extract VictoriaMetrics archive
+  ansible.builtin.unarchive:
+    src: "/tmp/victoriametrics-{{ observability_victoriametrics_version }}.tar.gz"
+    dest: "{{ observability_victoriametrics_versioned_dir }}"
+    remote_src: true
+    creates: "{{ observability_victoriametrics_versioned_dir }}/victoria-metrics-prod"
+  become: true
+
+- name: Create VictoriaMetrics symlink to versioned dir
+  ansible.builtin.file:
+    src: "{{ observability_victoriametrics_versioned_dir }}"
+    dest: "{{ observability_victoriametrics_install_dir }}"
+    state: link
+    force: true
+  become: true
+
+- name: Ensure VictoriaMetrics binary is executable
+  ansible.builtin.file:
+    path: "{{ observability_victoriametrics_bin }}"
+    owner: "{{ observability_victoriametrics_user }}"
+    group: "{{ observability_victoriametrics_group }}"
+    mode: "0755"
+  become: true
+
+- name: Ensure VictoriaMetrics data dir
+  ansible.builtin.file:
+    path: "{{ observability_victoriametrics_data_dir }}"
+    state: directory
+    owner: "{{ observability_victoriametrics_user }}"
+    group: "{{ observability_victoriametrics_group }}"
+    mode: "0755"
+  become: true
+
+- name: Render VictoriaMetrics systemd unit
+  ansible.builtin.template:
+    src: victoriametrics.service.j2
+    dest: /etc/systemd/system/victoriametrics.service
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify:
+    - daemon-reload
+    - restart victoriametrics
+
+- name: Enable and start VictoriaMetrics
+  ansible.builtin.systemd:
+    name: victoriametrics
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+
+- name: Wait for VictoriaMetrics to be healthy
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ observability_victoriametrics_port }}/health"
+    status_code: 200
+  register: observability_victoriametrics_health
+  retries: 20
+  delay: 3
+  until: observability_victoriametrics_health.status == 200
+  changed_when: false

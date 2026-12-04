@@ -1,0 +1,45 @@
+---
+extends: default
+
+rules:
+
+  line-length:
+    max: 200
+    level: warning
+  truthy:
+    allowed-values: ['true', 'false', 'yes', 'no']
+    level: warning
+  comments:
+    min-spaces-from-content: 1
+    level: warning
+  comments-indentation: false
+  indentation:
+    spaces: 2
+    indent-sequences: true
+    level: warning
+  braces:
+    max-spaces-inside: 1
+    level: warning
+  brackets:
+    level: warning
+  colons:
+    level: warning
+  commas:
+    level: warning
+  document-start: disable
+  document-end: disable
+  empty-lines:
+    level: warning
+  trailing-spaces:
+    level: warning
+  new-line-at-end-of-file:
+    level: warning
+  octal-values:
+    forbid-implicit-octal: true
+    forbid-explicit-octal: true
+
+ignore: |
+  .venv/
+  .ansible_facts/
+  client-configs/
+  collections/

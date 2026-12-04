@@ -1,0 +1,15 @@
+---
+galaxy_info:
+  role_name: observability
+  namespace: planpal
+  author: Platform
+  description: Self-hosted Grafana observability stack (VictoriaMetrics, Loki, Tempo, Grafana) on Ubuntu 24.04.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - noble
+
+dependencies:
+  - role: common

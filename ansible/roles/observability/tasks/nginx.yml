@@ -1,0 +1,125 @@
+---
+- name: Install nginx + openssl
+  ansible.builtin.apt:
+    name:
+      - nginx
+      - openssl
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  become: true
+
+- name: Ensure nginx SSL dir
+  ansible.builtin.file:
+    path: "{{ observability_ssl_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  become: true
+
+- name: Ensure observability mTLS dir
+  ansible.builtin.file:
+    path: "{{ observability_mtls_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  become: true
+
+- name: Fetch observability mTLS bundle from Secrets Manager
+  ansible.builtin.command: >
+    /usr/local/bin/aws secretsmanager get-secret-value
+    --secret-id {{ observability_mtls_secret_name }}
+    --query SecretString --output text
+    --region {{ observability_aws_region }}
+  register: observability_mtls_raw
+  no_log: true
+  changed_when: false
+  check_mode: false
+  become: true
+
+- name: Set observability mTLS bundle fact
+  ansible.builtin.set_fact:
+    observability_mtls_bundle: "{{ observability_mtls_raw.stdout | from_json }}"
+  no_log: true
+
+- name: Write observability mTLS certificate files
+  ansible.builtin.copy:
+    content: "{{ item.content }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - content: "{{ observability_mtls_bundle.ca_cert }}"
+      dest: "{{ observability_mtls_ca_cert }}"
+      mode: "0644"
+    - content: "{{ observability_mtls_bundle.server_cert }}"
+      dest: "{{ observability_mtls_server_cert }}"
+      mode: "0644"
+    - content: "{{ observability_mtls_bundle.server_key }}"
+      dest: "{{ observability_mtls_server_key }}"
+      mode: "0600"
+  become: true
+  no_log: true
+  notify: reload nginx
+
+- name: Generate self-signed TLS cert + key for Grafana
+  ansible.builtin.command: >
+    openssl req -x509 -nodes -days 365 -newkey rsa:2048
+    -keyout {{ observability_ssl_key }}
+    -out {{ observability_ssl_cert }}
+    -subj "/CN={{ observability_nginx_server_name }}"
+  args:
+    creates: "{{ observability_ssl_cert }}"
+  become: true
+
+- name: Secure private key permissions
+  ansible.builtin.file:
+    path: "{{ observability_ssl_key }}"
+    owner: root
+    group: root
+    mode: "0600"
+  become: true
+
+- name: Secure certificate permissions
+  ansible.builtin.file:
+    path: "{{ observability_ssl_cert }}"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+
+- name: Render nginx site config for Grafana
+  ansible.builtin.template:
+    src: nginx-grafana.conf.j2
+    dest: /etc/nginx/sites-available/grafana
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify: reload nginx
+
+- name: Enable grafana site symlink
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/grafana
+    dest: /etc/nginx/sites-enabled/grafana
+    state: link
+    force: true
+  become: true
+  notify: reload nginx
+
+- name: Remove default nginx site if enabled
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  become: true
+  notify: reload nginx
+
+- name: Enable + start nginx
+  ansible.builtin.systemd:
+    name: nginx
+    enabled: true
+    state: started
+  become: true

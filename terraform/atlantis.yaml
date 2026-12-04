@@ -1,0 +1,40 @@
+version: 3
+parallel_plan: false
+parallel_apply: false
+
+projects:
+  - name: staging
+    dir: terraform/envs/staging
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "*.tfvars"
+        - "../../modules/**/*.tf"
+
+  - name: production
+    dir: terraform/envs/production
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "*.tfvars"
+        - "../../modules/**/*.tf"
+
+  - name: global
+    dir: terraform/envs/global
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "*.tfvars"
+        - "../../modules/**/*.tf"
+
+  - name: pager8
+    dir: terraform/envs/pager8
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "*.tfvars"
+        - "../../modules/**/*.tf"

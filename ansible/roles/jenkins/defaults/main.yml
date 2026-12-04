@@ -1,0 +1,77 @@
+---
+jenkins_home: /var/lib/jenkins
+jenkins_user: jenkins
+jenkins_group: jenkins
+jenkins_java_pkg: openjdk-21-jdk
+jenkins_java_home: /usr/lib/jvm/java-21-openjdk-amd64
+jenkins_apt_keyring: /usr/share/keyrings/jenkins-keyring.gpg
+jenkins_signing_key_id: "7198F4B714ABFC68"
+jenkins_keyserver: hkps://keyserver.ubuntu.com
+jenkins_apt_repo: "deb [signed-by={{ jenkins_apt_keyring }}] https://pkg.jenkins.io/debian-stable binary/"
+jenkins_service_name: jenkins
+jenkins_port: 8080
+
+# Inbound (JNLP) build agent node, codified in JCasC so it is not a manual
+# "Manage Jenkins -> Nodes" step. The name MUST match the ai_runner agent
+# (roles/ai_runner: ai_runner_jenkins_node_name) so the deterministic JNLP
+# secret stays valid, and remote_fs MUST match the agent's -workDir.
+# 3 executors fit the t3.small ai-runner; true 6-way concurrency needs a
+# larger instance (terraform module.ec2_ai_runner) plus a matching bump here.
+jenkins_agent_node_name: ai-runner
+jenkins_agent_remote_fs: /opt/jenkins-agent
+jenkins_agent_num_executors: 3
+jenkins_agent_labels: "linux docker"
+
+jenkins_admin_secret: "planpal-jenkins-admin"
+jenkins_bitbucket_secret: "planpal-jenkins-bitbucket-token"
+jenkins_sonarqube_secret: "planpal-jenkins-sonarqube-token"
+# AI CI stage credentials (LiteLLM key + Bitbucket AI tokens), one JSON secret.
+jenkins_ai_secret: "planpal-jenkins-ai"
+
+jenkins_casc_dir: "{{ jenkins_home }}/casc"
+jenkins_init_dir: "{{ jenkins_home }}/init.groovy.d"
+jenkins_plugins_dir: "{{ jenkins_home }}/plugins"
+jenkins_env_dir: /etc/jenkins
+jenkins_env_file: "{{ jenkins_env_dir }}/secrets.env"
+
+jenkins_plugin_cli_version: "2.13.2"
+jenkins_plugin_cli_jar: /opt/jenkins/jenkins-plugin-cli.jar
+jenkins_plugin_cli_url: >-
+  https://github.com/jenkinsci/plugin-installation-manager-tool/releases/download/{{ jenkins_plugin_cli_version }}/jenkins-plugin-manager-{{ jenkins_plugin_cli_version }}.jar
+
+jenkins_plugins:
+  - configuration-as-code
+  - workflow-aggregator
+  - git
+  - cloudbees-bitbucket-branch-source
+  - credentials-binding
+  - matrix-auth
+  - job-dsl
+  - timestamper
+  - build-timeout
+  - ws-cleanup
+  - docker-workflow
+  - sonar
+  - dark-theme
+  - pipeline-graph-view
+  - blueocean
+
+jenkins_sonarqube_url: "http://sonarqube.private.example.com:9000"
+sonar_scanner_version: "6.2.1.4610"
+sonar_scanner_install_dir: /opt/sonar-scanner
+sonar_scanner_extracted_dir: "/opt/sonar-scanner-{{ sonar_scanner_version }}-linux-x64"
+sonar_scanner_download_url: >-
+  https://binaries.sonarsource.com/Distribution/sonar-scanner-cli/sonar-scanner-cli-{{ sonar_scanner_version }}-linux-x64.zip
+
+docker_apt_keyring: /usr/share/keyrings/docker-keyring.gpg
+docker_apt_key_url: https://download.docker.com/linux/ubuntu/gpg
+docker_apt_repo: >-
+  deb [signed-by={{ docker_apt_keyring }}] https://download.docker.com/linux/ubuntu
+  {{ ansible_distribution_release }} stable
+
+jenkins_nginx_server_name: jenkins.private.example.com
+jenkins_ssl_dir: /etc/nginx/ssl
+jenkins_ssl_cert: "{{ jenkins_ssl_dir }}/jenkins.crt"
+jenkins_ssl_key: "{{ jenkins_ssl_dir }}/jenkins.key"
+
+aws_region: ap-southeast-3

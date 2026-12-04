@@ -1,0 +1,166 @@
+---
+- name: Stop + disable bootstrap nginx placeholder
+  ansible.builtin.systemd:
+    name: nginx
+    state: stopped
+    enabled: false
+  failed_when: false
+
+- name: Remove bootstrap nginx package
+  ansible.builtin.apt:
+    name: nginx
+    state: absent
+    purge: true
+    autoremove: true
+
+- name: End play here in --check mode or molecule test (deploy tasks below need S3/RDS/Secrets)
+  ansible.builtin.meta: end_host
+  when: ansible_check_mode or (backend_molecule_test | default(false))
+
+- name: Resolve `latest` tag from S3
+  ansible.builtin.command: >
+    /usr/local/bin/aws s3 cp
+    s3://{{ backend_s3_bucket }}/{{ backend_s3_prefix }}/latest.txt -
+  register: _latest_txt
+  check_mode: false
+  changed_when: false
+  when: backend_artifact_tag == "latest"
+
+- name: Set _backend_resolved_tag
+  ansible.builtin.set_fact:
+    _backend_resolved_tag: >-
+      {{ (_latest_txt.stdout | trim) if backend_artifact_tag == "latest"
+         else backend_artifact_tag }}
+
+- name: Fail if resolved tag is empty
+  ansible.builtin.fail:
+    msg: "Could not resolve backend_artifact_tag={{ backend_artifact_tag }} to a real tag."
+  when: _backend_resolved_tag | length == 0
+
+- name: Show resolved deploy target
+  ansible.builtin.debug:
+    msg: "Deploying tag {{ _backend_resolved_tag }} to {{ backend_release_dir }}"
+
+- name: Ensure release directory exists
+  ansible.builtin.file:
+    path: "{{ backend_release_dir }}"
+    state: directory
+    owner: "{{ backend_user }}"
+    group: "{{ backend_group }}"
+    mode: "0755"
+
+- name: Check if this release is already fully downloaded
+  ansible.builtin.stat:
+    path: "{{ backend_release_dir }}/MANIFEST"
+  register: _release_manifest
+
+- name: Sync artifact from S3
+  ansible.builtin.command: >
+    /usr/local/bin/aws s3 sync
+    s3://{{ backend_s3_bucket }}/{{ backend_s3_prefix }}/{{ _backend_resolved_tag }}/
+    {{ backend_release_dir }}/
+    --only-show-errors
+  when: not _release_manifest.stat.exists
+  changed_when: true
+
+- name: Ensure binaries are executable
+  ansible.builtin.file:
+    path: "{{ backend_release_dir }}/bin/{{ item }}"
+    mode: "0755"
+    owner: "{{ backend_user }}"
+    group: "{{ backend_group }}"
+  loop: "{{ [backend_server_unit] + backend_workers }}"
+- name: Chown the release tree to planpal
+  ansible.builtin.file:
+    path: "{{ backend_release_dir }}"
+    state: directory
+    recurse: true
+    owner: "{{ backend_user }}"
+    group: "{{ backend_group }}"
+- name: Sync backend secret database_url with RDS master password
+  ansible.builtin.include_tasks: sync-db-secret.yml
+
+- name: Template env file
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ backend_release_dir }}/env"
+    owner: "{{ backend_user }}"
+    group: "{{ backend_group }}"
+    mode: "0640"
+  notify:
+    - Restart planpal-server
+    - Restart planpal workers
+- name: Template planpal-server unit
+  ansible.builtin.template:
+    src: planpal-server.service.j2
+    dest: "/etc/systemd/system/{{ backend_server_unit }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart planpal-server
+- name: Template worker units
+  ansible.builtin.template:
+    src: planpal-worker.service.j2
+    dest: "/etc/systemd/system/{{ item }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ backend_workers }}"
+  vars:
+    worker_name: "{{ item }}"
+  notify:
+    - Reload systemd
+    - Restart planpal workers
+- name: Flip current symlink to new release
+  ansible.builtin.file:
+    src: "{{ backend_release_dir }}"
+    dest: "{{ backend_current_link }}"
+    state: link
+    force: true
+    owner: "{{ backend_user }}"
+    group: "{{ backend_group }}"
+  notify:
+    - Restart planpal-server
+    - Restart planpal workers
+- name: Fire pending restarts before health check
+  ansible.builtin.meta: flush_handlers
+- name: Enable planpal-server on boot
+  ansible.builtin.systemd:
+    name: "{{ backend_server_unit }}"
+    enabled: true
+    state: started
+- name: Enable workers on boot
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop: "{{ backend_workers }}"
+- name: Wait for planpal-server /api/v1/health
+  ansible.builtin.uri:
+    url: "{{ backend_health_url }}"
+    status_code: 200
+  register: _health
+  retries: 20
+  delay: 3
+  until: _health.status == 200
+  changed_when: false
+- name: Report health payload
+  ansible.builtin.debug:
+    var: _health.json | default(_health.content)
+- name: List releases on disk with mtimes
+  ansible.builtin.command: >
+    find {{ backend_install_dir }}/releases -maxdepth 1 -mindepth 1 -type d -printf "%T@\t%p\n"
+  register: _releases
+  changed_when: false
+- name: Compute releases to delete (all but newest N)
+  ansible.builtin.set_fact:
+    _releases_to_delete: >-
+      {{ (_releases.stdout_lines | sort(reverse=true)
+          | map('split', '\t') | map('last') | list)[backend_releases_to_keep:] }}
+- name: Prune old release directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ _releases_to_delete | default([]) }}"

@@ -1,0 +1,24 @@
+[Unit]
+Description=Prometheus node_exporter
+Documentation=https://github.com/prometheus/node_exporter
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ telemetry_agent_node_exporter_user }}
+Group={{ telemetry_agent_node_exporter_group }}
+ExecStart={{ telemetry_agent_node_exporter_bin }} --web.listen-address={{ telemetry_agent_node_exporter_listen_address }}:{{ telemetry_agent_node_exporter_port }}
+Restart=always
+RestartSec=5
+
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=node_exporter
+
+[Install]
+WantedBy=multi-user.target

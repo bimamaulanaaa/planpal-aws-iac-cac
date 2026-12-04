@@ -1,0 +1,9 @@
+---
+- name: Configure Redis
+  hosts: role_redis
+  gather_facts: true
+  become: false
+  vars:
+    redis_manage_data_volume: false
+  roles:
+    - redis

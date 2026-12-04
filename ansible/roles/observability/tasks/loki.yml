@@ -1,0 +1,91 @@
+---
+- name: Ensure Loki versioned dir
+  ansible.builtin.file:
+    path: "{{ observability_loki_versioned_dir }}"
+    state: directory
+    owner: "{{ observability_loki_user }}"
+    group: "{{ observability_loki_group }}"
+    mode: "0755"
+  become: true
+
+- name: Download and extract Loki archive
+  ansible.builtin.unarchive:
+    src: "{{ observability_loki_download_url }}"
+    dest: "{{ observability_loki_versioned_dir }}"
+    remote_src: true
+    creates: "{{ observability_loki_versioned_dir }}/loki-linux-amd64"
+  become: true
+
+- name: Create Loki symlink to versioned dir
+  ansible.builtin.file:
+    src: "{{ observability_loki_versioned_dir }}"
+    dest: "{{ observability_loki_install_dir }}"
+    state: link
+    force: true
+  become: true
+
+- name: Ensure Loki binary is executable
+  ansible.builtin.file:
+    path: "{{ observability_loki_bin }}"
+    owner: "{{ observability_loki_user }}"
+    group: "{{ observability_loki_group }}"
+    mode: "0755"
+  become: true
+
+- name: Ensure Loki config dir
+  ansible.builtin.file:
+    path: "{{ observability_loki_config_dir }}"
+    state: directory
+    owner: "{{ observability_loki_user }}"
+    group: "{{ observability_loki_group }}"
+    mode: "0755"
+  become: true
+
+- name: Ensure Loki data dir
+  ansible.builtin.file:
+    path: "{{ observability_loki_data_dir }}"
+    state: directory
+    owner: "{{ observability_loki_user }}"
+    group: "{{ observability_loki_group }}"
+    mode: "0755"
+  become: true
+
+- name: Render Loki config
+  ansible.builtin.template:
+    src: loki.yml.j2
+    dest: "{{ observability_loki_config_file }}"
+    owner: "{{ observability_loki_user }}"
+    group: "{{ observability_loki_group }}"
+    mode: "0644"
+  become: true
+  notify: restart loki
+
+- name: Render Loki systemd unit
+  ansible.builtin.template:
+    src: loki.service.j2
+    dest: /etc/systemd/system/loki.service
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify:
+    - daemon-reload
+    - restart loki
+
+- name: Enable and start Loki
+  ansible.builtin.systemd:
+    name: loki
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+
+- name: Wait for Loki to be ready
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ observability_loki_port }}/ready"
+    status_code: 200
+  register: observability_loki_ready
+  retries: 20
+  delay: 3
+  until: observability_loki_ready.status == 200
+  changed_when: false

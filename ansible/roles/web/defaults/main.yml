@@ -1,0 +1,27 @@
+---
+web_s3_bucket: "planpal-prd-artifacts-123456789012"
+web_s3_prefix: "planpal-web"
+
+web_artifact_tag: "latest"
+
+web_user: planpalweb
+web_group: planpalweb
+web_install_dir: /opt/planpal-web
+web_release_dir: "{{ web_install_dir }}/releases/{{ _web_resolved_tag }}"
+web_current_link: "{{ web_install_dir }}/current"
+
+web_port: 3000
+web_health_url: "http://127.0.0.1:{{ web_port }}/"
+
+web_secret_path: "planpal-prd-secret-web"
+web_secret_source: "aws_secret_manager"
+web_aws_region: "ap-southeast-3"
+
+web_unit: "planpal-web"
+
+web_node_major: 22
+
+web_releases_to_keep: 3
+
+web_otel_service_name: planpal-web
+web_otel_endpoint: ""

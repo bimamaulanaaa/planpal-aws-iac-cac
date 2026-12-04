@@ -1,0 +1,239 @@
+---
+- name: Stop + disable bootstrap nginx placeholder
+  ansible.builtin.systemd:
+    name: nginx
+    state: stopped
+    enabled: false
+  failed_when: false
+
+- name: Remove bootstrap nginx package
+  ansible.builtin.apt:
+    name: nginx
+    state: absent
+    purge: true
+    autoremove: true
+
+- name: Ensure Pager8 backend service user
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: create_service_user.yml
+  vars:
+    svc_name: pager8-backend
+    svc_user: "{{ pager8_backend_user }}"
+    svc_group: "{{ pager8_backend_group }}"
+    svc_home: "{{ pager8_backend_install_dir }}"
+
+- name: Ensure install tree exists
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ pager8_backend_user }}"
+    group: "{{ pager8_backend_group }}"
+    mode: "0755"
+  loop:
+    - "{{ pager8_backend_install_dir }}"
+    - "{{ pager8_backend_install_dir }}/releases"
+    - "{{ pager8_backend_shared_dir }}"
+
+- name: End play here in --check mode or molecule test (deploy tasks below need S3/RDS/Secrets)
+  ansible.builtin.meta: end_host
+  when: ansible_check_mode or (pager8_backend_molecule_test | default(false))
+
+- name: Resolve `latest` tag from S3
+  ansible.builtin.command: >
+    /usr/local/bin/aws s3 cp
+    s3://{{ pager8_backend_s3_bucket }}/{{ pager8_backend_s3_prefix }}/latest.txt -
+  register: _pager8_backend_latest_txt
+  check_mode: false
+  changed_when: false
+  when: pager8_backend_artifact_tag == "latest"
+
+- name: Set _pager8_backend_resolved_tag
+  ansible.builtin.set_fact:
+    _pager8_backend_resolved_tag: >-
+      {{ (_pager8_backend_latest_txt.stdout | trim) if pager8_backend_artifact_tag == "latest"
+         else pager8_backend_artifact_tag }}
+
+- name: Fail if resolved tag is empty
+  ansible.builtin.fail:
+    msg: "Could not resolve pager8_backend_artifact_tag={{ pager8_backend_artifact_tag }} to a real tag."
+  when: _pager8_backend_resolved_tag | length == 0
+
+- name: Fetch Pager8 backend secret JSON
+  ansible.builtin.command: >
+    /usr/local/bin/aws secretsmanager get-secret-value
+    --region {{ pager8_backend_aws_region }}
+    --secret-id {{ pager8_backend_secret_path }}
+    --query SecretString
+    --output text
+  register: _pager8_backend_secret_json
+  changed_when: false
+  no_log: true
+
+- name: Parse Pager8 backend secret JSON
+  ansible.builtin.set_fact:
+    _pager8_backend_secret: "{{ _pager8_backend_secret_json.stdout | from_json }}"
+  no_log: true
+
+- name: Detect whether APNs private key is configured
+  ansible.builtin.set_fact:
+    _pager8_backend_has_apns_key: >-
+      {{ (_pager8_backend_secret.apns_private_key | default("") | length > 0)
+         and (_pager8_backend_secret.apns_private_key | default("") != "REPLACE_VIA_CONSOLE") }}
+  no_log: true
+
+- name: Derive Pager8 database name and admin connection URL
+  ansible.builtin.set_fact:
+    _pager8_backend_db_name: "{{ _pager8_backend_secret.database_url | regex_replace('.*/', '') }}"
+    _pager8_backend_admin_url: "{{ _pager8_backend_secret.database_url | regex_replace('/[^/]+$', '/postgres') }}"
+  no_log: true
+
+- name: Ensure PostgreSQL client is installed for database bootstrap
+  ansible.builtin.apt:
+    name: postgresql-client
+    state: present
+    update_cache: true
+  become: true
+
+- name: Ensure the Pager8 application database exists
+  ansible.builtin.shell:
+    cmd: >
+      set -o pipefail;
+      psql "$PG_ADMIN_URL" -tAc
+      "SELECT 1 FROM pg_database WHERE datname = '{{ _pager8_backend_db_name }}'"
+      | grep -q 1
+      || psql "$PG_ADMIN_URL" -c
+      "CREATE DATABASE \"{{ _pager8_backend_db_name }}\""
+    executable: /bin/bash
+  environment:
+    PG_ADMIN_URL: "{{ _pager8_backend_admin_url }}"
+  register: _pager8_backend_db_ensure
+  changed_when: "'CREATE DATABASE' in _pager8_backend_db_ensure.stdout"
+  no_log: true
+
+- name: Show resolved Pager8 backend deploy target
+  ansible.builtin.debug:
+    msg: "Deploying tag {{ _pager8_backend_resolved_tag }} to {{ pager8_backend_release_dir }}"
+
+- name: Ensure release directory exists
+  ansible.builtin.file:
+    path: "{{ pager8_backend_release_dir }}"
+    state: directory
+    owner: "{{ pager8_backend_user }}"
+    group: "{{ pager8_backend_group }}"
+    mode: "0755"
+
+- name: Check if this release is already fully downloaded
+  ansible.builtin.stat:
+    path: "{{ pager8_backend_release_dir }}/MANIFEST"
+  register: _pager8_backend_release_manifest
+
+- name: Sync Pager8 backend artifact from S3
+  ansible.builtin.command: >
+    /usr/local/bin/aws s3 sync
+    s3://{{ pager8_backend_s3_bucket }}/{{ pager8_backend_s3_prefix }}/{{ _pager8_backend_resolved_tag }}/
+    {{ pager8_backend_release_dir }}/
+    --only-show-errors
+  when: not _pager8_backend_release_manifest.stat.exists
+  changed_when: true
+
+- name: Ensure Pager8 backend binary is executable
+  ansible.builtin.file:
+    path: "{{ pager8_backend_release_dir }}/bin/{{ pager8_backend_server_unit }}"
+    mode: "0755"
+    owner: "{{ pager8_backend_user }}"
+    group: "{{ pager8_backend_group }}"
+
+- name: Chown the Pager8 backend release tree
+  ansible.builtin.file:
+    path: "{{ pager8_backend_release_dir }}"
+    state: directory
+    recurse: true
+    owner: "{{ pager8_backend_user }}"
+    group: "{{ pager8_backend_group }}"
+
+- name: Write APNs private key when configured
+  ansible.builtin.copy:
+    content: "{{ _pager8_backend_secret.apns_private_key }}"
+    dest: "{{ pager8_backend_apns_key_path }}"
+    owner: "{{ pager8_backend_user }}"
+    group: "{{ pager8_backend_group }}"
+    mode: "0600"
+  when: _pager8_backend_has_apns_key | bool
+  notify:
+    - Restart pager8-server
+  no_log: true
+
+- name: Template Pager8 backend env file
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ pager8_backend_release_dir }}/env"
+    owner: "{{ pager8_backend_user }}"
+    group: "{{ pager8_backend_group }}"
+    mode: "0640"
+  notify:
+    - Restart pager8-server
+  no_log: true
+
+- name: Template pager8-server unit
+  ansible.builtin.template:
+    src: pager8-server.service.j2
+    dest: "/etc/systemd/system/{{ pager8_backend_server_unit }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart pager8-server
+
+- name: Flip current symlink to new Pager8 backend release
+  ansible.builtin.file:
+    src: "{{ pager8_backend_release_dir }}"
+    dest: "{{ pager8_backend_current_link }}"
+    state: link
+    force: true
+    owner: "{{ pager8_backend_user }}"
+    group: "{{ pager8_backend_group }}"
+  notify:
+    - Restart pager8-server
+
+- name: Fire pending Pager8 backend restarts before health check
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable pager8-server on boot
+  ansible.builtin.systemd:
+    name: "{{ pager8_backend_server_unit }}"
+    enabled: true
+    state: started
+
+- name: Wait for pager8-server /healthz
+  ansible.builtin.uri:
+    url: "{{ pager8_backend_health_url }}"
+    status_code: 200
+  register: _pager8_backend_health
+  retries: 20
+  delay: 3
+  until: _pager8_backend_health.status == 200
+  changed_when: false
+
+- name: Report Pager8 backend health payload
+  ansible.builtin.debug:
+    var: _pager8_backend_health.json | default(_pager8_backend_health.content)
+
+- name: List Pager8 backend releases on disk with mtimes
+  ansible.builtin.command: >
+    find {{ pager8_backend_install_dir }}/releases -maxdepth 1 -mindepth 1 -type d -printf "%T@\t%p\n"
+  register: _pager8_backend_releases
+  changed_when: false
+
+- name: Compute Pager8 backend releases to delete
+  ansible.builtin.set_fact:
+    _pager8_backend_releases_to_delete: >-
+      {{ (_pager8_backend_releases.stdout_lines | sort(reverse=true)
+          | map('split', '\t') | map('last') | list)[pager8_backend_releases_to_keep:] }}
+
+- name: Prune old Pager8 backend release directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ _pager8_backend_releases_to_delete | default([]) }}"

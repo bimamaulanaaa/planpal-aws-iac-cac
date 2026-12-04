@@ -1,0 +1,12 @@
+---
+- import_tasks: install.yml
+  tags: [openvpn, install]
+
+- import_tasks: pki.yml
+  tags: [openvpn, pki]
+
+- import_tasks: server.yml
+  tags: [openvpn, server]
+
+- import_tasks: clients.yml
+  tags: [openvpn, clients]

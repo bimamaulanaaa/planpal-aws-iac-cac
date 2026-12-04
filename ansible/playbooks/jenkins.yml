@@ -1,0 +1,7 @@
+---
+- name: Configure Jenkins CI controller
+  hosts: role_jenkins
+  gather_facts: true
+  become: false
+  roles:
+    - jenkins

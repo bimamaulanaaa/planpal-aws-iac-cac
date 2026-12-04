@@ -1,0 +1,19 @@
+[Unit]
+Description=Jenkins inbound agent ({{ ai_runner_jenkins_node_name }})
+After=network-online.target openvpn-client@{{ ai_runner_vpn_name }}.service docker.service
+Wants=network-online.target
+
+[Service]
+User={{ ai_runner_agent_user }}
+WorkingDirectory={{ ai_runner_agent_home }}
+ExecStart={{ ai_runner_java_bin }} -jar {{ ai_runner_agent_home }}/agent.jar \
+  -url {{ ai_runner_jenkins_url }} \
+  -name {{ ai_runner_jenkins_node_name }} \
+  -secret @{{ ai_runner_agent_home }}/secret \
+  -webSocket \
+  -workDir {{ ai_runner_agent_home }}
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

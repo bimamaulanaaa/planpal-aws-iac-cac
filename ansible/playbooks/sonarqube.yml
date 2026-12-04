@@ -1,0 +1,7 @@
+---
+- name: Deploy SonarQube (native install)
+  hosts: role_sonarqube
+  gather_facts: true
+  become: false
+  roles:
+    - sonarqube

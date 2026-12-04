@@ -1,0 +1,14 @@
+---
+jenkins_url: "https://jenkins.private.example.com"
+jenkins_bitbucket_workspace: "example-workspace"
+jenkins_polling_interval: "1m"
+
+jenkins_repos:
+  - name: planpal-backend
+    slug: planpal-backend-learner-8
+  - name: planpal-web
+    slug: planpal-web-client-learner-8
+  - name: planpal-ios
+    slug: planpal-ios-learner-8
+  - name: terraform
+    slug: terraform-learner-8

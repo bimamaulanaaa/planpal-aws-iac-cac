@@ -1,0 +1,108 @@
+---
+- name: Download Grafana archive
+  ansible.builtin.get_url:
+    url: "{{ observability_grafana_download_url }}"
+    dest: "/tmp/grafana-{{ observability_grafana_version }}.tar.gz"
+    mode: "0644"
+  become: true
+
+- name: Extract Grafana archive to /opt
+  ansible.builtin.unarchive:
+    src: "/tmp/grafana-{{ observability_grafana_version }}.tar.gz"
+    dest: /opt/
+    remote_src: true
+    creates: "{{ observability_grafana_versioned_dir }}/bin/grafana-server"
+  become: true
+
+- name: Create Grafana symlink to versioned dir
+  ansible.builtin.file:
+    src: "{{ observability_grafana_versioned_dir }}"
+    dest: "{{ observability_grafana_install_dir }}"
+    state: link
+    force: true
+  become: true
+
+- name: Ensure ownership of Grafana install dir
+  ansible.builtin.file:
+    path: "{{ observability_grafana_versioned_dir }}"
+    owner: "{{ observability_grafana_user }}"
+    group: "{{ observability_grafana_group }}"
+    recurse: true
+    state: directory
+  become: true
+
+- name: Ensure Grafana directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ observability_grafana_user }}"
+    group: "{{ observability_grafana_group }}"
+    mode: "0755"
+  loop:
+    - "{{ observability_grafana_config_dir }}"
+    - "{{ observability_grafana_log_dir }}"
+    - "{{ observability_grafana_data_dir }}"
+    - "{{ observability_grafana_provisioning_dir }}"
+    - "{{ observability_grafana_datasources_dir }}"
+    - "{{ observability_grafana_dashboards_provider_dir }}"
+    - "{{ observability_grafana_alerting_dir }}"
+    - "{{ observability_grafana_dashboards_dir }}"
+  become: true
+
+- name: Fetch Grafana admin password from Secrets Manager
+  ansible.builtin.command: >
+    /usr/local/bin/aws secretsmanager get-secret-value
+    --secret-id {{ observability_grafana_admin_secret_name }}
+    --query SecretString --output text
+    --region {{ observability_aws_region }}
+  register: observability_grafana_admin_raw
+  no_log: true
+  changed_when: false
+  check_mode: false
+  become: true
+
+- name: Set Grafana admin password fact
+  ansible.builtin.set_fact:
+    observability_grafana_admin_password: "{{ (observability_grafana_admin_raw.stdout | from_json).admin_password }}"
+  no_log: true
+
+- name: Render Grafana config
+  ansible.builtin.template:
+    src: grafana.ini.j2
+    dest: "{{ observability_grafana_config_file }}"
+    owner: "{{ observability_grafana_user }}"
+    group: "{{ observability_grafana_group }}"
+    mode: "0640"
+  become: true
+  notify: restart grafana
+
+- name: Render Grafana environment file
+  ansible.builtin.template:
+    src: grafana-env.j2
+    dest: "{{ observability_grafana_env_file }}"
+    owner: "{{ observability_grafana_user }}"
+    group: "{{ observability_grafana_group }}"
+    mode: "0640"
+  become: true
+  no_log: true
+  notify: restart grafana
+
+- name: Render Grafana systemd unit
+  ansible.builtin.template:
+    src: grafana.service.j2
+    dest: /etc/systemd/system/grafana.service
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify:
+    - daemon-reload
+    - restart grafana
+
+- name: Enable and start Grafana
+  ansible.builtin.systemd:
+    name: grafana
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true

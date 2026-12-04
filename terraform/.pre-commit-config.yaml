@@ -1,0 +1,83 @@
+minimum_pre_commit_version: "3.5.0"
+default_install_hook_types: [pre-commit, pre-push]
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-merge-conflict
+      - id: detect-private-key
+      - id: check-added-large-files
+        args: ["--maxkb=2048"]
+
+  - repo: local
+    hooks:
+      - id: tool-versions
+        name: tool versions (CI parity check)
+        entry: scripts/precommit/tool-versions.sh
+        language: script
+        pass_filenames: false
+        always_run: true
+        verbose: true
+
+      - id: gitleaks
+        name: gitleaks (secret scan)
+        entry: gitleaks protect --staged --redact --no-banner
+        language: system
+        pass_filenames: false
+
+      - id: yamllint
+        name: yamllint
+        entry: yamllint -s -c .yamllint
+        language: system
+        types: [yaml]
+
+      - id: shellcheck
+        name: shellcheck
+        entry: shellcheck
+        language: system
+        types: [shell]
+
+      - id: terraform-fmt
+        name: terraform fmt (check)
+        entry: scripts/precommit/tf-fmt.sh
+        language: script
+        pass_filenames: false
+        files: (\.tf|\.tftest\.hcl)$
+
+      - id: terraform-tflint
+        name: tflint (AWS ruleset)
+        entry: scripts/precommit/tf-tflint.sh
+        language: script
+        pass_filenames: false
+        files: \.tf$
+
+      - id: terraform-validate
+        name: terraform validate
+        entry: scripts/precommit/tf-validate.sh
+        language: script
+        pass_filenames: false
+        files: \.tf$
+
+      - id: terraform-checkov
+        name: checkov (IaC SAST)
+        entry: scripts/precommit/tf-checkov.sh
+        language: script
+        pass_filenames: false
+        files: \.tf$
+
+      - id: terraform-conftest
+        name: conftest (policy-as-code)
+        entry: scripts/precommit/tf-conftest.sh
+        language: script
+        pass_filenames: false
+        files: \.tf$
+
+      - id: trivy-fs
+        name: trivy fs (dependency vulnerabilities)
+        entry: scripts/precommit/trivy-fs.sh
+        language: script
+        pass_filenames: false
+        stages: [pre-push]

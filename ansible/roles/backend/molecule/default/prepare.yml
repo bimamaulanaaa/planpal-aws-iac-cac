@@ -1,0 +1,30 @@
+---
+- name: Prepare (simulate Packer AMI baseline)
+  hosts: all
+  gather_facts: true
+  become: true
+  tasks:
+    - name: Ensure planpal group
+      ansible.builtin.group:
+        name: planpal
+        system: true
+
+    - name: Ensure planpal user
+      ansible.builtin.user:
+        name: planpal
+        group: planpal
+        home: /opt/planpal
+        shell: /usr/sbin/nologin
+        system: true
+        create_home: false
+
+    - name: Ensure /opt/planpal + releases dir
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: planpal
+        group: planpal
+        mode: "0755"
+      loop:
+        - /opt/planpal
+        - /opt/planpal/releases

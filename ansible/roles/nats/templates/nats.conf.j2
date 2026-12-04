@@ -1,0 +1,14 @@
+server_name: "{{ nats_server_name }}"
+
+listen: 0.0.0.0:{{ nats_port }}
+
+http_port: {{ nats_monitor_port }}
+
+jetstream {
+  store_dir: "{{ nats_data_dir }}"
+  max_memory_store: {{ nats_jetstream_max_memory }}
+  max_file_store:   {{ nats_jetstream_max_file }}
+}
+
+max_connections: 4096
+max_payload:     1MB

@@ -1,0 +1,98 @@
+---
+- name: "Ensure {{ svc_name }} data dir"
+  ansible.builtin.file:
+    path: "{{ svc_data_dir }}"
+    state: directory
+    owner: "{{ svc_user }}"
+    group: "{{ svc_group }}"
+    mode: "{{ svc_data_mode | default('0755') }}"
+  become: true
+
+- name: "Resolve configured {{ svc_name }} data device"
+  ansible.builtin.command: readlink -f {{ svc_data_device }}
+  register: svc_configured_data_device
+  changed_when: false
+  become: true
+  when:
+    - svc_manage_data_volume
+    - svc_data_device | length > 0
+
+- name: "Detect root disk for {{ svc_name }}"
+  ansible.builtin.shell: |
+    set -o pipefail
+    lsblk -nrpo PKNAME,MOUNTPOINT | awk '$2=="/"{print $1; exit}'
+  args:
+    executable: /bin/bash
+  register: svc_root_disk
+  changed_when: false
+  become: true
+  when: svc_manage_data_volume
+
+- name: "Discover {{ svc_name }} data device"
+  ansible.builtin.shell: |
+    set -o pipefail
+    root_disk="$(lsblk -nrpo PKNAME,MOUNTPOINT | awk '$2=="/"{print $1; exit}')"
+    lsblk -nrpo NAME,TYPE | awk -v root="$root_disk" '$2=="disk" && $1 != root { print $1; exit }'
+  args:
+    executable: /bin/bash
+  register: svc_discovered_data_device
+  changed_when: false
+  become: true
+  when:
+    - svc_manage_data_volume
+    - svc_data_device | length == 0
+
+- name: "Set {{ svc_name }} data device fact"
+  ansible.builtin.set_fact:
+    svc_resolved_data_device: "{{ svc_configured_data_device.stdout if svc_data_device | length > 0 else svc_discovered_data_device.stdout }}"
+  when: svc_manage_data_volume
+
+- name: "Assert {{ svc_name }} data device is valid"
+  ansible.builtin.assert:
+    that:
+      - svc_resolved_data_device | length > 0
+      - svc_resolved_data_device != svc_root_disk.stdout
+  when: svc_manage_data_volume
+
+- name: "Check {{ svc_name }} data device filesystem"
+  ansible.builtin.command: blkid -s TYPE -o value {{ svc_resolved_data_device }}
+  register: svc_data_device_type
+  changed_when: false
+  failed_when: false
+  become: true
+  when: svc_manage_data_volume
+
+- name: "Assert {{ svc_name }} filesystem matches expected"
+  ansible.builtin.assert:
+    that:
+      - svc_data_device_type.stdout == svc_data_fstype
+  when:
+    - svc_manage_data_volume
+    - svc_data_device_type.rc == 0
+
+- name: "Create {{ svc_name }} filesystem"
+  ansible.builtin.command: mkfs.{{ svc_data_fstype }} -F {{ svc_resolved_data_device }}
+  changed_when: true
+  become: true
+  when:
+    - svc_manage_data_volume
+    - svc_data_device_type.rc != 0
+
+- name: "Mount {{ svc_name }} data dir"
+  ansible.posix.mount:
+    path: "{{ svc_data_dir }}"
+    src: "{{ svc_resolved_data_device }}"
+    fstype: "{{ svc_data_fstype }}"
+    opts: defaults,nofail
+    state: mounted
+  become: true
+  when: svc_manage_data_volume
+
+- name: "Ensure {{ svc_name }} mounted data dir ownership"
+  ansible.builtin.file:
+    path: "{{ svc_data_dir }}"
+    state: directory
+    owner: "{{ svc_user }}"
+    group: "{{ svc_group }}"
+    mode: "{{ svc_data_mode | default('0755') }}"
+  become: true

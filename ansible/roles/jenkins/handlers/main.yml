@@ -1,0 +1,23 @@
+---
+- name: restart jenkins
+  ansible.builtin.systemd:
+    name: "{{ jenkins_service_name }}"
+    state: restarted
+    daemon_reload: true
+  become: true
+
+- name: reload jenkins casc
+  ansible.builtin.uri:
+    url: "{{ jenkins_url }}/reload-configuration-as-code/"
+    method: POST
+    user: admin
+    password: "{{ jenkins_admin_password }}"
+    force_basic_auth: true
+    status_code: [200, 302]
+  no_log: true
+
+- name: reload nginx
+  ansible.builtin.systemd:
+    name: nginx
+    state: reloaded
+  become: true

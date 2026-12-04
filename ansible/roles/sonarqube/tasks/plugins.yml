@@ -1,0 +1,11 @@
+---
+- name: Install SonarQube plugins
+  ansible.builtin.get_url:
+    url: "{{ item }}"
+    dest: "{{ sonarqube_install_dir }}/extensions/plugins/{{ item | basename }}"
+    owner: "{{ sonarqube_user }}"
+    group: "{{ sonarqube_group }}"
+    mode: "0644"
+  become: true
+  loop: "{{ sonarqube_plugins }}"
+  notify: restart sonarqube

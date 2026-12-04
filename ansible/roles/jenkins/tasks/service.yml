@@ -1,0 +1,46 @@
+---
+- name: Render Jenkins systemd override
+  ansible.builtin.file:
+    path: /etc/systemd/system/jenkins.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Render Jenkins systemd override drop-in
+  ansible.builtin.template:
+    src: jenkins-override.conf.j2
+    dest: /etc/systemd/system/jenkins.service.d/override.conf
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify: restart jenkins
+
+- name: Enable + start jenkins
+  ansible.builtin.systemd:
+    name: "{{ jenkins_service_name }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+
+- name: Flush handlers to apply any pending restart/config-reload
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for Jenkins to accept connections
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: "{{ jenkins_port }}"
+    delay: 5
+    timeout: 300
+
+- name: Wait for Jenkins API to be ready
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ jenkins_port }}/login"
+    status_code: 200
+  register: jenkins_ready
+  retries: 30
+  delay: 5
+  until: jenkins_ready.status == 200

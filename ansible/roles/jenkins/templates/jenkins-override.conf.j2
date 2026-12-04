@@ -1,0 +1,9 @@
+[Service]
+EnvironmentFile={{ jenkins_env_file }}
+Environment="JAVA_HOME={{ jenkins_java_home }}"
+Environment="JAVA_OPTS=-Djenkins.install.runSetupWizard=false"
+Environment="CASC_JENKINS_CONFIG={{ jenkins_casc_dir }}/jenkins.yaml"
+# JCasC scans every multibranch repo against the Bitbucket API on boot; with
+# several jobs this can hit 429 rate-limits + backoff and exceed the default
+# 90s start timeout, making systemd kill a healthy-but-slow boot. Give it room.
+TimeoutStartSec={{ jenkins_start_timeout | default('300') }}

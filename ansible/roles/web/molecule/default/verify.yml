@@ -1,0 +1,48 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check planpalweb group
+      ansible.builtin.getent:
+        database: group
+        key: planpalweb
+      register: pw_group
+
+    - name: Check planpalweb user
+      ansible.builtin.getent:
+        database: passwd
+        key: planpalweb
+      register: pw_user
+
+    - name: Check install tree
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: pw_dirs
+      loop:
+        - /opt/planpal-web
+        - /opt/planpal-web/releases
+
+    - name: Verify Node.js installed by web role
+      ansible.builtin.stat:
+        path: /usr/bin/node
+      register: node_bin
+
+    - name: Verify AWS CLI v2 installed by common role
+      ansible.builtin.stat:
+        path: /usr/local/bin/aws
+      register: aws_cli
+
+    - name: Assert structural pieces
+      ansible.builtin.assert:
+        that:
+          - pw_group.ansible_facts.getent_group.planpalweb is defined
+          - pw_user.ansible_facts.getent_passwd.planpalweb is defined
+          - pw_user.ansible_facts.getent_passwd.planpalweb[5] == "/usr/sbin/nologin"
+          - pw_dirs.results[0].stat.exists
+          - pw_dirs.results[0].stat.isdir
+          - pw_dirs.results[0].stat.pw_name == "planpalweb"
+          - pw_dirs.results[1].stat.exists
+          - pw_dirs.results[1].stat.isdir
+          - node_bin.stat.exists
+          - aws_cli.stat.exists

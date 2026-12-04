@@ -1,0 +1,74 @@
+---
+- name: Verify - openvpn role
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Gather installed package facts
+      ansible.builtin.package_facts:
+        manager: apt
+
+    - name: Assert OpenVPN + easy-rsa installed
+      ansible.builtin.assert:
+        that:
+          - "'openvpn' in ansible_facts.packages"
+          - "'easy-rsa' in ansible_facts.packages"
+        fail_msg: openvpn or easy-rsa package missing
+
+    - name: Stat server config dir
+      ansible.builtin.stat:
+        path: /etc/openvpn/server
+      register: openvpn_server_dir_stat
+
+    - name: Assert server config dir present
+      ansible.builtin.assert:
+        that:
+          - openvpn_server_dir_stat.stat.exists
+          - openvpn_server_dir_stat.stat.isdir
+
+    - name: Stat PKI CA cert
+      ansible.builtin.stat:
+        path: /etc/openvpn/easy-rsa/pki/ca.crt
+      register: openvpn_ca_cert_stat
+
+    - name: Assert CA cert generated
+      ansible.builtin.assert:
+        that:
+          - openvpn_ca_cert_stat.stat.exists
+        fail_msg: easy-rsa CA cert was not generated
+
+    - name: Stat client cert per client
+      ansible.builtin.stat:
+        path: "/etc/openvpn/easy-rsa/pki/issued/{{ item }}.crt"
+      loop:
+        - test-client-a
+        - test-client-b
+      register: openvpn_client_cert_stats
+
+    - name: Assert client certs generated
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+        fail_msg: "client cert missing for {{ item.item }}"
+      loop: "{{ openvpn_client_cert_stats.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Stat rendered .ovpn on control host
+      ansible.builtin.stat:
+        path: "/tmp/molecule-openvpn-clients/{{ item }}.ovpn"
+      loop:
+        - test-client-a
+        - test-client-b
+      register: openvpn_ovpn_file_stats
+      delegate_to: localhost
+      become: false
+
+    - name: Assert .ovpn fetched to control host
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+        fail_msg: "{{ item.item }}.ovpn was not fetched"
+      loop: "{{ openvpn_ovpn_file_stats.results }}"
+      loop_control:
+        label: "{{ item.item }}"

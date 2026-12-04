@@ -1,0 +1,47 @@
+---
+
+nats_package: nats-server
+nats_service: nats-server
+nats_service_file: /etc/systemd/system/nats-server.service
+nats_binary: /usr/sbin/nats-server
+nats_user: nats
+nats_group: nats
+nats_config_dir: /etc/nats
+nats_config_file: /etc/nats/nats-server.conf
+nats_data_dir: /var/lib/nats
+nats_store_dir: /var/lib/nats/jetstream
+nats_data_device: ""
+nats_data_fstype: ext4
+nats_manage_data_volume: true
+nats_manage_service: true
+nats_limit_nofile: 65536
+nats_host: 0.0.0.0
+nats_port: 4222
+nats_monitor_host: 127.0.0.1
+nats_monitor_port: 8222
+nats_server_name: "{{ (tags | default({})).Name | default(inventory_hostname) }}"
+nats_jetstream_enabled: true
+nats_jetstream_max_mem_store: 256MB
+nats_jetstream_max_file_store: 6GB
+
+# Cluster mode. If nats_peers is empty (default), the host runs as a legacy
+# standalone NATS server (no cluster{} block in the config). When set to a
+# non-empty list, the config renders a cluster{} block with those peers as
+# routes and this host joins the cluster.
+#
+# Set via group_vars/nats_cluster.yml (see the nats_cluster subgroup filter
+# in inventories/<env>/aws_ec2.yml). NATS gracefully ignores self-references
+# in the routes list, so the same list can be set for every cluster member.
+nats_peers: []
+nats_cluster_name: ""
+nats_cluster_port: 6222
+
+nats_exporter_version: "0.15.0"
+nats_exporter_download_url: "https://github.com/nats-io/prometheus-nats-exporter/releases/download/v{{ nats_exporter_version }}/prometheus-nats-exporter-v{{ nats_exporter_version }}-linux-x86_64.tar.gz"
+nats_exporter_versioned_dir: "/opt/prometheus-nats-exporter-{{ nats_exporter_version }}-linux-amd64"
+nats_exporter_install_dir: /opt/prometheus-nats-exporter
+nats_exporter_bin: "{{ nats_exporter_install_dir }}/prometheus-nats-exporter"
+nats_exporter_user: nats_exporter
+nats_exporter_group: nats_exporter
+nats_exporter_listen_address: 0.0.0.0
+nats_exporter_port: 7777

@@ -1,0 +1,101 @@
+---
+- name: Install Java runtime for the Jenkins agent
+  ansible.builtin.apt:
+    name: "{{ ai_runner_java_pkg }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  become: true
+
+- name: Create agent user
+  ansible.builtin.user:
+    name: "{{ ai_runner_agent_user }}"
+    home: "{{ ai_runner_agent_home }}"
+    shell: /usr/sbin/nologin
+    system: true
+    groups: docker
+    append: true
+  become: true
+
+- name: Ensure agent home exists
+  ansible.builtin.file:
+    path: "{{ ai_runner_agent_home }}"
+    state: directory
+    owner: "{{ ai_runner_agent_user }}"
+    group: "{{ ai_runner_agent_user }}"
+    mode: "0750"
+  become: true
+
+- name: Download Jenkins inbound agent jar from the controller
+  ansible.builtin.get_url:
+    url: "{{ ai_runner_jenkins_url }}/jnlpJars/agent.jar"
+    dest: "{{ ai_runner_agent_home }}/agent.jar"
+    owner: "{{ ai_runner_agent_user }}"
+    group: "{{ ai_runner_agent_user }}"
+    mode: "0644"
+  become: true
+
+- name: Fetch Jenkins agent secret from Secrets Manager
+  ansible.builtin.command:
+    argv:
+      - aws
+      - secretsmanager
+      - get-secret-value
+      - --secret-id
+      - "{{ ai_runner_jenkins_secret_name }}"
+      - --region
+      - "{{ ai_runner_aws_region }}"
+      - --query
+      - SecretString
+      - --output
+      - text
+  register: _agent_secret_raw
+  changed_when: false
+  no_log: true
+  become: true
+
+- name: Parse Jenkins agent secret
+  ansible.builtin.set_fact:
+    _agent_secret: "{{ (_agent_secret_raw.stdout | from_json).agent_secret }}"
+  no_log: true
+
+- name: Fail if Jenkins agent secret is still a placeholder
+  ansible.builtin.assert:
+    that:
+      - _agent_secret is defined
+      - _agent_secret | length > 10
+      - _agent_secret != 'PLACEHOLDER'
+    fail_msg: >-
+      Secret {{ ai_runner_jenkins_secret_name }} has no real agent secret yet.
+      Register the '{{ ai_runner_jenkins_node_name }}' node in Jenkins (Manage
+      Jenkins -> Nodes -> New Node -> Permanent, Launch method: inbound), copy
+      its secret, and put it in the secret as {"agent_secret": "..."}.
+
+- name: Write agent secret file
+  ansible.builtin.copy:
+    content: "{{ _agent_secret }}"
+    dest: "{{ ai_runner_agent_home }}/secret"
+    owner: "{{ ai_runner_agent_user }}"
+    group: "{{ ai_runner_agent_user }}"
+    mode: "0600"
+  become: true
+  no_log: true
+  notify: Restart jenkins agent
+
+- name: Install Jenkins agent systemd unit
+  ansible.builtin.template:
+    src: jenkins-agent.service.j2
+    dest: /etc/systemd/system/jenkins-agent.service
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify: Restart jenkins agent
+
+- name: Enable + start Jenkins agent
+  ansible.builtin.systemd:
+    name: jenkins-agent
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true

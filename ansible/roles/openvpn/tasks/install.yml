@@ -1,0 +1,15 @@
+---
+- name: Install OpenVPN + easy-rsa + iptables-persistent
+  ansible.builtin.apt:
+    name: [openvpn, easy-rsa, iptables-persistent]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  become: true
+
+- name: Ensure server config dir
+  ansible.builtin.file:
+    path: "{{ openvpn_server_dir }}"
+    state: directory
+    mode: "0755"
+  become: true

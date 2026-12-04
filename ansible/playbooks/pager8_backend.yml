@@ -1,0 +1,10 @@
+---
+- name: Configure Pager8 backend
+  hosts: role_pager8_backend
+  become: true
+  gather_facts: true
+  serial: 1
+  roles:
+    - common
+    - telemetry_agent
+    - pager8_backend

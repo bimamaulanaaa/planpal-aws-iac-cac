@@ -1,0 +1,148 @@
+jenkins:
+  systemMessage: "planpal Jenkins — managed by Ansible + JCasC"
+  numExecutors: 2
+  scmCheckoutRetryCount: 2
+  mode: NORMAL
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    globalMatrix:
+      permissions:
+        - "USER:Overall/Administer:admin"
+        - "GROUP:Overall/Read:authenticated"
+  nodes:
+    - permanent:
+        name: "{{ jenkins_agent_node_name }}"
+        labelString: "{{ jenkins_agent_labels }}"
+        numExecutors: {{ jenkins_agent_num_executors }}
+        remoteFS: "{{ jenkins_agent_remote_fs }}"
+        mode: NORMAL
+        retentionStrategy: "always"
+        launcher:
+          inbound:
+            webSocket: true
+            workDirSettings:
+              disabled: false
+              failIfWorkDirIsMissing: false
+              internalDir: "remoting"
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - usernamePassword:
+              scope: GLOBAL
+              id: bitbucket-api-token
+              username: "${BITBUCKET_EMAIL}"
+              password: "${BITBUCKET_TOKEN}"
+              description: "Atlassian API token for Bitbucket (expires 2027-07-01)"
+          - string:
+              scope: GLOBAL
+              id: sonarqube-token
+              secret: "${SONARQUBE_TOKEN}"
+              description: "SonarQube global analysis token"
+          - string:
+              scope: GLOBAL
+              id: litellm-virtual-key
+              secret: "${LITELLM_VIRTUAL_KEY}"
+              description: "LiteLLM virtual key (OpenAI-compatible gateway) for AI CI stages"
+          - string:
+              scope: GLOBAL
+              id: bitbucket-toolkit-token
+              secret: "${BITBUCKET_TOOLKIT_TOKEN}"
+              description: "Repository access token for AI toolkit clone"
+          - string:
+              scope: GLOBAL
+              id: bitbucket-ai-token
+              secret: "${BITBUCKET_AI_TOKEN}"
+              description: "Repository access token for AI PR writes"
+          - string:
+              scope: GLOBAL
+              id: bitbucket-ai-token-backend
+              secret: "${BITBUCKET_AI_TOKEN_BACKEND}"
+              description: "Repository access token for AI PR writes"
+          - string:
+              scope: GLOBAL
+              id: bitbucket-ai-token-ansible
+              secret: "${BITBUCKET_AI_TOKEN_ANSIBLE}"
+              description: "Repository access token for AI PR writes"
+          - string:
+              scope: GLOBAL
+              id: bitbucket-ai-token-terraform
+              secret: "${BITBUCKET_AI_TOKEN_TERRAFORM}"
+              description: "Repository access token for AI PR writes"
+          - string:
+              scope: GLOBAL
+              id: bitbucket-ai-token-ios
+              secret: "${BITBUCKET_AI_TOKEN_IOS}"
+              description: "Repository access token for AI PR writes"
+          - string:
+              scope: GLOBAL
+              id: telegram-bot-token
+              secret: "${TELEGRAM_BOT_TOKEN}"
+              description: "Telegram bot token for AI CI notifications"
+          - string:
+              scope: GLOBAL
+              id: telegram-chat-id
+              secret: "${TELEGRAM_CHAT_ID}"
+              description: "Telegram chat id (group) for AI CI notifications"
+
+unclassified:
+  location:
+    url: "{{ jenkins_url }}/"
+  sonarGlobalConfiguration:
+    buildWrapperEnabled: true
+    installations:
+      - name: sonarqube
+        serverUrl: "{{ jenkins_sonarqube_url }}"
+        credentialsId: sonarqube-token
+
+tool:
+  sonarRunnerInstallation:
+    installations:
+      - name: sonar-scanner
+        home: "{{ sonar_scanner_install_dir }}"
+
+jobs:
+{% for repo in jenkins_repos %}
+  - script: |
+      multibranchPipelineJob('{{ repo.name }}') {
+        branchSources {
+          branchSource {
+            source {
+              bitbucket {
+                id('{{ repo.name }}-bb')
+                credentialsId('bitbucket-api-token')
+                repoOwner('{{ jenkins_bitbucket_workspace }}')
+                repository('{{ repo.slug }}')
+                traits {
+                  bitbucketBranchDiscovery {
+                    strategyId(1)
+                  }
+                  bitbucketPullRequestDiscovery {
+                    strategyId(1)
+                  }
+                  bitbucketTagDiscovery()
+                }
+              }
+            }
+          }
+        }
+        triggers {
+          periodicFolderTrigger { interval('{{ jenkins_polling_interval }}') }
+        }
+        factory {
+          workflowBranchProjectFactory { scriptPath('Jenkinsfile') }
+        }
+        orphanedItemStrategy {
+          discardOldItems {
+            daysToKeep(5)
+            numToKeep(5)
+          }
+        }
+      }
+{% endfor %}

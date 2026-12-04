@@ -1,0 +1,66 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: planpal-observability
+    folder: planpal
+    interval: 1m
+    rules:
+{% for rule in observability_alert_rules %}
+      - uid: {{ rule.uid }}
+        title: {{ rule.title }}
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: victoriametrics
+            model:
+              datasource:
+                type: prometheus
+                uid: victoriametrics
+              editorMode: code
+              expr: '{{ rule.expr }}'
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              range: false
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: {{ rule.evaluator }}
+                    params:
+                      - {{ rule.threshold }}
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - A
+                  reducer:
+                    type: last
+                    params: []
+                  type: query
+              expression: A
+              refId: B
+              type: threshold
+        noDataState: OK
+        execErrState: Error
+        for: {{ rule.for_duration }}
+        labels:
+          severity: {{ rule.severity }}
+          service: {{ rule.service }}
+        annotations:
+          summary: "{{ rule.summary }}"
+          description: "{{ rule.description }}"
+          runbook_url: "{{ rule.runbook_url }}"
+{% endfor %}

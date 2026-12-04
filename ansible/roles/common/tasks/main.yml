@@ -1,0 +1,85 @@
+---
+- name: Refresh apt cache (max 1h old)
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  become: true
+
+- name: Install baseline packages
+  ansible.builtin.apt:
+    name:
+      - curl
+      - jq
+      - unzip
+      - ca-certificates
+      - gnupg
+      - python3
+      - redis-tools
+      - netcat-openbsd
+      - dnsutils
+    state: present
+  become: true
+
+- name: Check if AWS CLI v2 is already installed
+  ansible.builtin.command: /usr/local/bin/aws --version
+  register: aws_cli_version
+  check_mode: false
+  changed_when: false
+  failed_when: false
+
+- name: Install AWS CLI v2
+  become: true
+  when:
+    - not ansible_check_mode
+    - aws_cli_version.rc != 0 or 'aws-cli/2' not in aws_cli_version.stdout
+  block:
+    - name: Detect target CPU architecture
+      ansible.builtin.set_fact:
+        aws_cli_arch: "{{ 'aarch64' if ansible_architecture == 'aarch64' else 'x86_64' }}"
+
+    - name: Download AWS CLI v2 installer zip
+      ansible.builtin.get_url:
+        url: "https://awscli.amazonaws.com/awscli-exe-linux-{{ aws_cli_arch }}.zip"
+        dest: /tmp/awscliv2.zip
+        mode: "0644"
+
+    - name: Extract installer
+      ansible.builtin.unarchive:
+        src: /tmp/awscliv2.zip
+        dest: /tmp
+        remote_src: true
+
+    - name: Run installer
+      ansible.builtin.command: /tmp/aws/install
+      changed_when: true
+
+    - name: Clean up installer files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /tmp/awscliv2.zip
+        - /tmp/aws
+
+- name: Verify AWS CLI v2 installed (path resolves)
+  ansible.builtin.command: /usr/local/bin/aws --version
+  register: aws_cli_final
+  check_mode: false
+  changed_when: false
+  failed_when: "'aws-cli/2' not in aws_cli_final.stdout"
+  when: aws_cli_version.rc == 0 or not ansible_check_mode
+
+- name: Set /etc/localtime symlink
+  ansible.builtin.file:
+    src: "/usr/share/zoneinfo/{{ common_timezone }}"
+    dest: /etc/localtime
+    state: link
+    force: true
+  become: true
+
+- name: Write /etc/timezone
+  ansible.builtin.copy:
+    content: "{{ common_timezone }}\n"
+    dest: /etc/timezone
+    mode: "0644"
+  become: true

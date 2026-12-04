@@ -1,0 +1,98 @@
+prometheus.remote_write "default" {
+  endpoint {
+    url = "{{ telemetry_agent_remote_write_url }}"
+
+    tls_config {
+      ca_file     = "{{ telemetry_agent_mtls_ca_cert }}"
+      cert_file   = "{{ telemetry_agent_mtls_client_cert }}"
+      key_file    = "{{ telemetry_agent_mtls_client_key }}"
+      server_name = "{{ telemetry_agent_write_host }}"
+    }
+  }
+}
+
+prometheus.scrape "node" {
+  targets = [{
+    "__address__" = "127.0.0.1:{{ telemetry_agent_node_exporter_port }}",
+    "job"         = "node",
+    "host"        = "{{ telemetry_agent_host }}",
+    "env"         = "{{ telemetry_agent_env }}",
+    "role"        = "{{ telemetry_agent_role }}",
+  }]
+  forward_to = [prometheus.remote_write.default.receiver]
+}
+
+{% if telemetry_agent_role == "backend" %}
+{% for target in telemetry_agent_backend_metrics_ports %}
+prometheus.scrape "{{ target.name | replace('-', '_') }}" {
+  targets = [{
+    "__address__" = "127.0.0.1:{{ target.port }}",
+    "job"         = "{{ target.name }}",
+    "host"        = "{{ telemetry_agent_host }}",
+    "env"         = "{{ telemetry_agent_env }}",
+    "role"        = "{{ telemetry_agent_role }}",
+  }]
+  forward_to = [prometheus.remote_write.default.receiver]
+}
+
+{% endfor %}
+{% endif %}
+{% if telemetry_agent_role == "redis" %}
+prometheus.scrape "redis" {
+  targets = [{
+    "__address__" = "127.0.0.1:{{ telemetry_agent_redis_exporter_port }}",
+    "job"         = "redis",
+    "host"        = "{{ telemetry_agent_host }}",
+    "env"         = "{{ telemetry_agent_env }}",
+    "role"        = "{{ telemetry_agent_role }}",
+  }]
+  forward_to = [prometheus.remote_write.default.receiver]
+}
+
+{% endif %}
+{% if telemetry_agent_role == "nats" %}
+prometheus.scrape "nats" {
+  targets = [{
+    "__address__" = "127.0.0.1:{{ telemetry_agent_nats_exporter_port }}",
+    "job"         = "nats",
+    "host"        = "{{ telemetry_agent_host }}",
+    "env"         = "{{ telemetry_agent_env }}",
+    "role"        = "{{ telemetry_agent_role }}",
+  }]
+  forward_to = [prometheus.remote_write.default.receiver]
+}
+
+{% endif %}
+loki.write "default" {
+  endpoint {
+    url = "{{ telemetry_agent_loki_push_url }}"
+
+    tls_config {
+      ca_file     = "{{ telemetry_agent_mtls_ca_cert }}"
+      cert_file   = "{{ telemetry_agent_mtls_client_cert }}"
+      key_file    = "{{ telemetry_agent_mtls_client_key }}"
+      server_name = "{{ telemetry_agent_write_host }}"
+    }
+  }
+}
+
+loki.source.journal "journal" {
+  forward_to    = [loki.write.default.receiver]
+  max_age       = "12h"
+  relabel_rules = loki.relabel.journal.rules
+  labels        = {
+    job  = "journal",
+    host = "{{ telemetry_agent_host }}",
+    env  = "{{ telemetry_agent_env }}",
+    role = "{{ telemetry_agent_role }}",
+  }
+}
+
+loki.relabel "journal" {
+  forward_to = []
+
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "unit"
+  }
+}

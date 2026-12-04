@@ -1,0 +1,15 @@
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: pager8-webhook
+    receivers:
+      - uid: pager8-webhook
+        type: webhook
+        disableResolveMessage: false
+        settings:
+          url: {{ observability_pager8_url | to_json }}
+          httpMethod: POST
+          authorization_scheme: Bearer
+          authorization_credentials: {{ observability_pager8_secret | to_json }}
+          maxAlerts: 0

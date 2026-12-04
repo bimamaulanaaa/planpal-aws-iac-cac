@@ -1,0 +1,28 @@
+---
+plugin: amazon.aws.aws_ec2
+
+regions:
+  - ap-southeast-3
+
+filters:
+  tag:Project: planpal
+  tag:Env: production
+  instance-state-name:
+    - running
+
+keyed_groups:
+  - key: tags.AnsibleRole
+    prefix: role
+  - key: tags.Env
+    prefix: env
+
+# Subgroup: only the new NATS cluster members (nats-a, nats-b) — legacy
+# `-nats` node is intentionally excluded so it keeps running its single-node
+# config as a rollback safety net until the cutover is stable and we destroy it.
+groups:
+  nats_cluster: >-
+    tags.Name is defined
+    and (tags.Name.endswith('-nats-a') or tags.Name.endswith('-nats-b'))
+
+hostnames:
+  - instance-id

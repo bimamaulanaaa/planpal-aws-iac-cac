@@ -1,0 +1,14 @@
+---
+- name: Restart openvpn client
+  ansible.builtin.systemd:
+    name: "openvpn-client@{{ ai_runner_vpn_name }}"
+    state: restarted
+    daemon_reload: true
+  become: true
+
+- name: Restart jenkins agent
+  ansible.builtin.systemd:
+    name: jenkins-agent
+    state: restarted
+    daemon_reload: true
+  become: true

@@ -1,0 +1,19 @@
+---
+- name: Render NATS service
+  ansible.builtin.template:
+    src: nats-server.service.j2
+    dest: "{{ nats_service_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify: restart nats
+
+- name: Enable and start NATS
+  ansible.builtin.systemd:
+    name: "{{ nats_service }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+  when: nats_manage_service

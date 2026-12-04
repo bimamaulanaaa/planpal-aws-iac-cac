@@ -1,0 +1,46 @@
+---
+backend_s3_bucket: "planpal-prd-artifacts-123456789012"
+backend_s3_prefix: "planpal-backend"
+
+backend_artifact_tag: "latest"
+
+backend_user: planpal
+backend_group: planpal
+backend_install_dir: /opt/planpal
+backend_release_dir: "{{ backend_install_dir }}/releases/{{ _backend_resolved_tag }}"
+backend_current_link: "{{ backend_install_dir }}/current"
+
+backend_health_url: "http://127.0.0.1:8088/api/v1/health"
+backend_port: 8088
+
+backend_secret_path: "planpal-prd-secret-backend"
+backend_secret_source: "aws_secret_manager"
+backend_aws_region: "ap-southeast-3"
+
+# RDS master secret managed by AWS RDS (auto-rotated). Ansible re-fetches
+# this on every deploy and patches backend_secret_path's `database_url`
+# so the app always sees the current password even if RDS rotated since
+# the last terraform apply.
+backend_db_master_secret_id: ""
+backend_db_host: ""
+backend_db_port: 5432
+backend_db_name: "planpal"
+
+backend_server_unit: "planpal-server"
+backend_workers:
+  - planpal-schedule-worker
+  - planpal-notification-worker
+  - planpal-ai-worker
+
+backend_releases_to_keep: 3
+
+backend_metrics_port: 9090
+backend_log_format: json
+backend_otlp_endpoint: ""
+backend_otlp_transport: grpc
+backend_otlp_sampling_rate: "0.1"
+backend_otlp_service_name: planpal-server
+backend_worker_metrics_ports:
+  planpal-schedule-worker: 9091
+  planpal-notification-worker: 9092
+  planpal-ai-worker: 9093

@@ -1,0 +1,9 @@
+---
+
+- name: Ping all Platform prd hosts
+  hosts: all
+  gather_facts: false
+
+  tasks:
+    - name: SSM ping
+      ansible.builtin.ping:

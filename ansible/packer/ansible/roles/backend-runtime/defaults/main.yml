@@ -1,0 +1,4 @@
+---
+backend_user: planpal
+backend_group: planpal
+backend_install_dir: /opt/planpal

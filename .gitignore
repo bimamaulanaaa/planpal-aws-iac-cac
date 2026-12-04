@@ -1,0 +1,9 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+.env
+*.ovpn
+*.pem
+*.key
+.DS_Store

@@ -1,0 +1,27 @@
+---
+- import_tasks: prereqs.yml
+  tags: [jenkins, prereqs]
+
+- import_tasks: install.yml
+  tags: [jenkins, install]
+
+- import_tasks: docker.yml
+  tags: [jenkins, docker]
+
+- import_tasks: sonar_scanner.yml
+  tags: [jenkins, sonar]
+
+- import_tasks: secrets.yml
+  tags: [jenkins, secrets]
+
+- import_tasks: plugins.yml
+  tags: [jenkins, plugins]
+
+- import_tasks: casc.yml
+  tags: [jenkins, casc]
+
+- import_tasks: service.yml
+  tags: [jenkins, service]
+
+- import_tasks: nginx.yml
+  tags: [jenkins, nginx]

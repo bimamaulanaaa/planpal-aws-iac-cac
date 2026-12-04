@@ -1,0 +1,98 @@
+---
+- name: Ensure observability data dir
+  ansible.builtin.file:
+    path: "{{ observability_data_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Resolve configured observability data device
+  ansible.builtin.command: readlink -f {{ observability_data_device }}
+  register: observability_configured_data_device
+  changed_when: false
+  become: true
+  when:
+    - observability_manage_data_volume
+    - observability_data_device | length > 0
+
+- name: Detect root disk
+  ansible.builtin.shell: |
+    set -o pipefail
+    lsblk -nrpo PKNAME,MOUNTPOINT | awk '$2=="/"{print $1; exit}'
+  args:
+    executable: /bin/bash
+  register: observability_root_disk
+  changed_when: false
+  become: true
+  when: observability_manage_data_volume
+
+- name: Discover observability data device
+  ansible.builtin.shell: |
+    set -o pipefail
+    root_disk="$(lsblk -nrpo PKNAME,MOUNTPOINT | awk '$2=="/"{print $1; exit}')"
+    lsblk -nrpo NAME,TYPE | awk -v root="$root_disk" '$2=="disk" && $1 != root { print $1; exit }'
+  args:
+    executable: /bin/bash
+  register: observability_discovered_data_device
+  changed_when: false
+  become: true
+  when:
+    - observability_manage_data_volume
+    - observability_data_device | length == 0
+
+- name: Set observability data device
+  ansible.builtin.set_fact:
+    observability_resolved_data_device: "{{ observability_configured_data_device.stdout if observability_data_device | length > 0 else observability_discovered_data_device.stdout }}"
+  when: observability_manage_data_volume
+
+- name: Assert observability data device
+  ansible.builtin.assert:
+    that:
+      - observability_resolved_data_device | length > 0
+      - observability_resolved_data_device != observability_root_disk.stdout
+  when: observability_manage_data_volume
+
+- name: Check observability data device filesystem
+  ansible.builtin.command: blkid -s TYPE -o value {{ observability_resolved_data_device }}
+  register: observability_data_device_type
+  changed_when: false
+  failed_when: false
+  become: true
+  when: observability_manage_data_volume
+
+- name: Assert observability data filesystem
+  ansible.builtin.assert:
+    that:
+      - observability_data_device_type.stdout == observability_data_fstype
+  when:
+    - observability_manage_data_volume
+    - observability_data_device_type.rc == 0
+
+- name: Create observability data filesystem
+  ansible.builtin.command: mkfs.{{ observability_data_fstype }} -F {{ observability_resolved_data_device }}
+  changed_when: true
+  become: true
+  when:
+    - observability_manage_data_volume
+    - observability_data_device_type.rc != 0
+
+- name: Mount observability data dir
+  ansible.posix.mount:
+    path: "{{ observability_data_dir }}"
+    src: "{{ observability_resolved_data_device }}"
+    fstype: "{{ observability_data_fstype }}"
+    opts: defaults,nofail
+    state: mounted
+  become: true
+  when: observability_manage_data_volume
+
+- name: Ensure observability mounted data dir ownership
+  ansible.builtin.file:
+    path: "{{ observability_data_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true

@@ -1,0 +1,25 @@
+server:
+  http_listen_address: {{ observability_tempo_http_listen_address }}
+  http_listen_port: {{ observability_tempo_http_port }}
+  grpc_listen_port: {{ observability_tempo_grpc_port }}
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: "{{ observability_tempo_otlp_grpc_address }}:{{ observability_tempo_otlp_grpc_port }}"
+        http:
+          endpoint: "{{ observability_tempo_otlp_http_address }}:{{ observability_tempo_otlp_http_port }}"
+
+storage:
+  trace:
+    backend: local
+    local:
+      path: {{ observability_tempo_data_dir }}/blocks
+    wal:
+      path: {{ observability_tempo_data_dir }}/wal
+
+compactor:
+  compaction:
+    block_retention: {{ observability_tempo_retention }}

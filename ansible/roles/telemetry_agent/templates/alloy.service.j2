@@ -1,0 +1,21 @@
+[Unit]
+Description=Grafana Alloy
+Documentation=https://grafana.com/docs/alloy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ telemetry_agent_alloy_user }}
+Group={{ telemetry_agent_alloy_group }}
+SupplementaryGroups=systemd-journal
+ExecStart={{ telemetry_agent_alloy_bin }} run {{ telemetry_agent_alloy_config_file }} --storage.path={{ telemetry_agent_alloy_data_dir }}
+Restart=always
+RestartSec=5
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=alloy
+
+[Install]
+WantedBy=multi-user.target

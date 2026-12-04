@@ -1,0 +1,18 @@
+---
+- name: Install Redis server
+  ansible.builtin.apt:
+    name: "{{ redis_package }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  become: true
+
+- name: Ensure Redis service user
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: create_service_user.yml
+  vars:
+    svc_name: Redis
+    svc_user: "{{ redis_user }}"
+    svc_group: "{{ redis_group }}"
+    svc_home: "{{ redis_data_dir }}"

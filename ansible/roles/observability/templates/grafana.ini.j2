@@ -1,0 +1,23 @@
+[server]
+protocol = http
+http_addr = {{ observability_grafana_http_address }}
+http_port = {{ observability_grafana_port }}
+root_url = {{ observability_grafana_root_url }}
+enforce_domain = false
+
+[paths]
+data = {{ observability_grafana_data_dir }}
+logs = {{ observability_grafana_log_dir }}
+plugins = {{ observability_grafana_data_dir }}/plugins
+provisioning = {{ observability_grafana_provisioning_dir }}
+
+[log]
+mode = console
+level = info
+
+[analytics]
+reporting_enabled = false
+check_for_updates = false
+
+[users]
+allow_sign_up = false

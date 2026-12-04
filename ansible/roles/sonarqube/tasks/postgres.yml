@@ -1,0 +1,85 @@
+---
+- name: Ensure apt keyrings dir exists
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+  become: true
+
+- name: Add PostgreSQL APT signing key
+  ansible.builtin.get_url:
+    url: https://www.postgresql.org/media/keys/ACCC4CF8.asc
+    dest: /etc/apt/keyrings/postgresql.asc
+    mode: "0644"
+  become: true
+
+- name: Add PostgreSQL APT repository
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/etc/apt/keyrings/postgresql.asc] http://apt.postgresql.org/pub/repos/apt noble-pgdg main"
+    state: present
+    filename: pgdg
+    update_cache: true
+  become: true
+
+- name: Install PostgreSQL {{ postgres_version }}
+  ansible.builtin.apt:
+    name:
+      - "postgresql-{{ postgres_version }}"
+      - "postgresql-contrib-{{ postgres_version }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  become: true
+
+- name: Enable + start postgresql
+  ansible.builtin.systemd:
+    name: postgresql
+    enabled: true
+    state: started
+  become: true
+
+- name: Fetch DB credentials from AWS Secrets Manager
+  ansible.builtin.set_fact:
+    sonarqube_db_secret: "{{ lookup('amazon.aws.aws_secret', sonarqube_secret_name, region=sonarqube_aws_region) | from_json }}"
+  no_log: true
+  delegate_to: localhost
+  become: false
+
+- name: Set DB fact variables
+  ansible.builtin.set_fact:
+    db_username: "{{ sonarqube_db_secret.db_username }}"
+    db_password: "{{ sonarqube_db_secret.db_password }}"
+    db_name: "{{ sonarqube_db_secret.db_name }}"
+  no_log: true
+
+- name: Create PostgreSQL user for SonarQube
+  community.postgresql.postgresql_user:
+    name: "{{ db_username }}"
+    password: "{{ db_password }}"
+    state: present
+    login_unix_socket: /var/run/postgresql
+  become: true
+  become_user: postgres
+  vars:
+    ansible_ssh_pipelining: true
+
+- name: Create PostgreSQL database for SonarQube
+  community.postgresql.postgresql_db:
+    name: "{{ db_name }}"
+    owner: "{{ db_username }}"
+    encoding: UTF-8
+    state: present
+    login_unix_socket: /var/run/postgresql
+  become: true
+  become_user: postgres
+
+- name: Grant all privileges on database to user
+  community.postgresql.postgresql_privs:
+    db: "{{ db_name }}"
+    role: "{{ db_username }}"
+    type: database
+    privs: ALL
+    state: present
+    login_unix_socket: /var/run/postgresql
+  become: true
+  become_user: postgres

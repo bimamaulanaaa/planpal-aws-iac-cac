@@ -1,0 +1,21 @@
+---
+sonarqube_version: "10.6.0.92116"
+sonarqube_download_url: "https://binaries.sonarsource.com/Distribution/sonarqube/sonarqube-{{ sonarqube_version }}.zip"
+sonarqube_install_dir: /opt/sonarqube
+sonarqube_extracted_dir: "/opt/sonarqube-{{ sonarqube_version }}"
+sonarqube_user: sonarqube
+sonarqube_group: sonarqube
+sonarqube_port: 9000
+sonarqube_web_context: /
+sonarqube_secret_name: planpal-sonarqube-db-credentials
+sonarqube_aws_region: ap-southeast-3
+sonarqube_nginx_server_name: sonarqube.private.example.com
+sonarqube_ssl_dir: /etc/nginx/ssl
+sonarqube_ssl_cert: "{{ sonarqube_ssl_dir }}/sonarqube.crt"
+sonarqube_ssl_key: "{{ sonarqube_ssl_dir }}/sonarqube.key"
+
+sonarqube_plugins:
+  - "https://github.com/C4tWithShell/community-rust/releases/download/v0.2.4/community-rust-plugin-0.2.4.jar"
+
+postgres_version: "16"
+postgres_listen: "127.0.0.1"

@@ -1,0 +1,72 @@
+---
+- name: Build client cert + key
+  ansible.builtin.command: /usr/share/easy-rsa/easyrsa --batch build-client-full {{ item }} nopass
+  args:
+    chdir: "{{ openvpn_easyrsa_dir }}"
+    creates: "{{ openvpn_easyrsa_dir }}/pki/issued/{{ item }}.crt"
+  loop: "{{ openvpn_clients }}"
+  become: true
+
+- name: Read CA cert
+  ansible.builtin.slurp:
+    src: "{{ openvpn_easyrsa_dir }}/pki/ca.crt"
+  register: vpn_ca
+  become: true
+
+- name: Read TLS auth key
+  ansible.builtin.slurp:
+    src: "{{ openvpn_easyrsa_dir }}/pki/ta.key"
+  register: vpn_ta
+  become: true
+
+- name: Read client certs
+  ansible.builtin.slurp:
+    src: "{{ openvpn_easyrsa_dir }}/pki/issued/{{ item }}.crt"
+  register: vpn_client_certs
+  loop: "{{ openvpn_clients }}"
+  become: true
+
+- name: Read client keys
+  ansible.builtin.slurp:
+    src: "{{ openvpn_easyrsa_dir }}/pki/private/{{ item }}.key"
+  register: vpn_client_keys
+  loop: "{{ openvpn_clients }}"
+  become: true
+
+- name: Render .ovpn per client
+  ansible.builtin.template:
+    src: client.ovpn.j2
+    dest: "/tmp/{{ item.0 }}.ovpn"
+    mode: "0600"
+  loop: "{{ openvpn_clients | zip(vpn_client_certs.results, vpn_client_keys.results) | list }}"
+  vars:
+    client_name: "{{ item.0 }}"
+    client_cert_b64: "{{ item.1.content }}"
+    client_key_b64: "{{ item.2.content }}"
+    ca_b64: "{{ vpn_ca.content }}"
+    ta_b64: "{{ vpn_ta.content }}"
+  become: true
+
+- name: Ensure local output dir
+  ansible.builtin.file:
+    path: "{{ openvpn_client_output_dir }}"
+    state: directory
+    mode: "0700"
+  delegate_to: localhost
+  become: false
+  run_once: true
+
+- name: Fetch .ovpn to control host
+  ansible.builtin.fetch:
+    src: "/tmp/{{ item }}.ovpn"
+    dest: "{{ openvpn_client_output_dir }}/{{ item }}.ovpn"
+    flat: true
+  loop: "{{ openvpn_clients }}"
+  become: true
+
+- name: Remove staged .ovpn from server
+  ansible.builtin.file:
+    path: "/tmp/{{ item }}.ovpn"
+    state: absent
+  loop: "{{ openvpn_clients }}"
+  become: true

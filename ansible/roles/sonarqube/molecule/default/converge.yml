@@ -1,0 +1,8 @@
+---
+- name: Converge - sonarqube role
+  hosts: all
+  become: true
+  tasks:
+    - name: Include sonarqube role
+      ansible.builtin.include_role:
+        name: sonarqube

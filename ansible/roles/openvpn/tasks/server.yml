@@ -1,0 +1,44 @@
+---
+- name: Render server config
+  ansible.builtin.template:
+    src: server.conf.j2
+    dest: "{{ openvpn_server_dir }}/server.conf"
+    mode: "0644"
+  become: true
+  notify: restart openvpn server
+
+- name: Enable IP forwarding
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_forward
+    value: "1"
+    state: present
+    sysctl_set: true
+    reload: true
+  become: true
+
+- name: Detect primary network interface
+  ansible.builtin.set_fact:
+    primary_iface: "{{ ansible_default_ipv4.interface }}"
+
+- name: Add NAT MASQUERADE for VPN client subnet
+  ansible.builtin.iptables:
+    table: nat
+    chain: POSTROUTING
+    source: "{{ openvpn_client_subnet }}/{{ openvpn_client_netmask | ansible.utils.ipaddr('prefix') }}"
+    out_interface: "{{ primary_iface }}"
+    jump: MASQUERADE
+    state: present
+  become: true
+
+- name: Persist iptables rules
+  ansible.builtin.shell: iptables-save > /etc/iptables/rules.v4
+  become: true
+  changed_when: false
+
+- name: Enable + start openvpn-server@server
+  ansible.builtin.systemd:
+    name: openvpn-server@server
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true

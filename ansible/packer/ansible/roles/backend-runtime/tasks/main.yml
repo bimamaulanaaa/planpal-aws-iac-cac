@@ -1,0 +1,27 @@
+---
+- name: Ensure planpal group
+  ansible.builtin.group:
+    name: "{{ backend_group }}"
+    system: true
+    state: present
+
+- name: Ensure planpal user
+  ansible.builtin.user:
+    name: "{{ backend_user }}"
+    group: "{{ backend_group }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ backend_install_dir }}"
+    create_home: false
+    state: present
+
+- name: Ensure install tree
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ backend_user }}"
+    group: "{{ backend_group }}"
+    mode: "0755"
+  loop:
+    - "{{ backend_install_dir }}"
+    - "{{ backend_install_dir }}/releases"

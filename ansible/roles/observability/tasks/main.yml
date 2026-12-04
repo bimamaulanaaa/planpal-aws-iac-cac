@@ -1,0 +1,32 @@
+---
+- name: Import install tasks
+  ansible.builtin.import_tasks: install.yml
+  tags: [observability, install]
+
+- name: Import storage tasks
+  ansible.builtin.import_tasks: storage.yml
+  tags: [observability, storage]
+
+- name: Import victoriametrics tasks
+  ansible.builtin.import_tasks: victoriametrics.yml
+  tags: [observability, victoriametrics]
+
+- name: Import loki tasks
+  ansible.builtin.import_tasks: loki.yml
+  tags: [observability, loki]
+
+- name: Import tempo tasks
+  ansible.builtin.import_tasks: tempo.yml
+  tags: [observability, tempo]
+
+- name: Import grafana tasks
+  ansible.builtin.import_tasks: grafana.yml
+  tags: [observability, grafana]
+
+- name: Import provisioning tasks
+  ansible.builtin.import_tasks: provisioning.yml
+  tags: [observability, provisioning]
+
+- name: Import nginx tasks
+  ansible.builtin.import_tasks: nginx.yml
+  tags: [observability, nginx]

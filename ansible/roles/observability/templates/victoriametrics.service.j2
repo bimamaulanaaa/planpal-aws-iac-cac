@@ -1,0 +1,29 @@
+[Unit]
+Description=VictoriaMetrics
+Documentation=https://docs.victoriametrics.com
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ observability_victoriametrics_user }}
+Group={{ observability_victoriametrics_group }}
+ExecStart={{ observability_victoriametrics_bin }} \
+  -storageDataPath={{ observability_victoriametrics_data_dir }} \
+  -retentionPeriod={{ observability_victoriametrics_retention }} \
+  -httpListenAddr={{ observability_victoriametrics_listen_address }}:{{ observability_victoriametrics_port }}
+Restart=always
+RestartSec=5
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths={{ observability_victoriametrics_data_dir }}
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=victoriametrics
+
+[Install]
+WantedBy=multi-user.target

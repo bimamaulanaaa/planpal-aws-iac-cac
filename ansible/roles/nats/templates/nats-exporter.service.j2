@@ -1,0 +1,28 @@
+[Unit]
+Description=Prometheus NATS exporter
+Documentation=https://github.com/nats-io/prometheus-nats-exporter
+After=network-online.target nats-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ nats_exporter_user }}
+Group={{ nats_exporter_group }}
+ExecStart={{ nats_exporter_bin }} \
+  -varz -connz -subz -jsz=all \
+  -addr {{ nats_exporter_listen_address }} \
+  -port {{ nats_exporter_port }} \
+  http://{{ nats_monitor_host }}:{{ nats_monitor_port }}
+Restart=always
+RestartSec=5
+
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=nats_exporter
+
+[Install]
+WantedBy=multi-user.target

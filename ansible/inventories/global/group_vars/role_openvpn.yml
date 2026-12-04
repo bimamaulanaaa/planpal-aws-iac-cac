@@ -1,0 +1,6 @@
+---
+openvpn_server_public_ip: "203.0.113.10"
+openvpn_clients:
+  - user1
+  - user2
+  - user3

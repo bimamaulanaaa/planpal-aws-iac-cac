@@ -1,0 +1,23 @@
+---
+pager8_backend_s3_bucket: "pager8-artifacts-123456789012"
+pager8_backend_s3_prefix: "pager8-backend"
+
+pager8_backend_artifact_tag: "latest"
+
+pager8_backend_user: pager8
+pager8_backend_group: pager8
+pager8_backend_install_dir: /opt/pager8
+pager8_backend_release_dir: "{{ pager8_backend_install_dir }}/releases/{{ _pager8_backend_resolved_tag }}"
+pager8_backend_current_link: "{{ pager8_backend_install_dir }}/current"
+pager8_backend_shared_dir: "{{ pager8_backend_install_dir }}/shared"
+
+pager8_backend_secret_path: "pager8-secret-backend"
+pager8_backend_aws_region: "ap-southeast-3"
+
+pager8_backend_server_unit: "pager8-server"
+pager8_backend_port: 8080
+pager8_backend_health_url: "http://127.0.0.1:{{ pager8_backend_port }}/healthz"
+
+pager8_backend_apns_key_path: "{{ pager8_backend_shared_dir }}/apns.p8"
+pager8_backend_rust_log: "info,pager8_server=debug"
+pager8_backend_releases_to_keep: 3

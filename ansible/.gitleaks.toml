@@ -1,0 +1,13 @@
+
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Accepted leaks (client-configs .ovpn private keys pending rotation)"
+paths = [
+  '''client-configs/.*\.ovpn'''
+]
+commits = [
+  "b8353be0307e918764d3648ca6c7c01c948bd3f2",
+]

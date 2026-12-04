@@ -1,0 +1,42 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check planpal group
+      ansible.builtin.getent:
+        database: group
+        key: planpal
+      register: pp_group
+
+    - name: Check planpal user
+      ansible.builtin.getent:
+        database: passwd
+        key: planpal
+      register: pp_user
+
+    - name: Check install tree
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: pp_dirs
+      loop:
+        - /opt/planpal
+        - /opt/planpal/releases
+
+    - name: Verify AWS CLI v2 was installed by common role
+      ansible.builtin.stat:
+        path: /usr/local/bin/aws
+      register: aws_cli
+
+    - name: Assert structural pieces
+      ansible.builtin.assert:
+        that:
+          - pp_group.ansible_facts.getent_group.planpal is defined
+          - pp_user.ansible_facts.getent_passwd.planpal is defined
+          - pp_user.ansible_facts.getent_passwd.planpal[5] == "/usr/sbin/nologin"
+          - pp_dirs.results[0].stat.exists
+          - pp_dirs.results[0].stat.isdir
+          - pp_dirs.results[0].stat.pw_name == "planpal"
+          - pp_dirs.results[1].stat.exists
+          - pp_dirs.results[1].stat.isdir
+          - aws_cli.stat.exists
